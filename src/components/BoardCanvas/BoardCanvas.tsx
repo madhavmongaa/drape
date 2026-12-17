@@ -33,6 +33,7 @@ interface BoardCanvasProps {
   onArrange: (templateId: TemplateId) => void;
   onAddText: (role: TextRole) => void;
   onAddPalette: () => void;
+  onOpenStylist: () => void;
   onUndo: () => void;
   onRedo: () => void;
   onUpdateNode: (nodeId: string, patch: Partial<BoardNode>) => void;
@@ -55,6 +56,7 @@ export function BoardCanvas({
   onArrange,
   onAddText,
   onAddPalette,
+  onOpenStylist,
   onUndo,
   onRedo,
   onUpdateNode,
@@ -262,6 +264,7 @@ export function BoardCanvas({
         onArrange={handleTriggerArrange}
         onAddText={onAddText}
         onAddPalette={onAddPalette}
+        onOpenStylist={onOpenStylist}
         onToggleSnap={onToggleSnap}
         onUndo={onUndo}
         onRedo={onRedo}

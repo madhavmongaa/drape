@@ -55,6 +55,12 @@ export interface StudioState {
   arrangeLook: (lookId: string, templateId: TemplateId) => void;
   addTextSticker: (lookId: string, role: TextRole) => string | null;
   addPaletteStrip: (lookId: string) => string | null;
+  placeOutfitOnBoard: (outfit: {
+    title: string;
+    pieces: Garment[];
+    reason: string;
+    anchorId: string | null;
+  }) => Look;
   createLook: () => Look;
   renameLook: (lookId: string, name: string) => void;
   duplicateLook: (lookId: string) => Look | null;
@@ -510,6 +516,64 @@ export const useStudio = create<StudioState>((set, get) => {
       );
       get().commitLooks(nextLooks, true);
       return id;
+    },
+
+    placeOutfitOnBoard({ title, pieces, reason, anchorId }) {
+      const { looks, garments, activeLookId } = get();
+      const current = looks.find((l) => l.id === activeLookId) ?? looks[0] ?? null;
+      const shouldCreateNew = !current || current.nodes.length > 0;
+
+      const template = pieces.length <= 4 ? 'split' : 'moodboard';
+      const baseLook: Look = shouldCreateNew
+        ? {
+            id: crypto.randomUUID(),
+            order: looks.length,
+            name: title || `Look ${String(looks.length + 1).padStart(2, '0')}`,
+            format: '4:5',
+            background: 'paper',
+            template,
+            anchorId,
+            nodes: [],
+            updatedAt: Date.now(),
+          }
+        : {
+            ...current,
+            name: title || current.name,
+            template,
+            anchorId,
+            updatedAt: Date.now(),
+          };
+
+      const garmentNodes: GarmentNode[] = pieces.map((g) => ({
+        id: crypto.randomUUID(),
+        type: 'garment',
+        garmentId: g.id,
+        x: 540,
+        y: 675,
+        w: 400,
+        h: 500,
+        rotation: 0,
+        fit: g.cleanup === 'cutout' ? 'contain' : 'cover',
+      }));
+
+      const seededLook: Look = { ...baseLook, nodes: garmentNodes };
+      const arranged = arrangeLookWithTemplate(seededLook, garments, template);
+      const finalNodes = arranged.nodes.map((node) => {
+        if (node.type !== 'text') return node;
+        if (node.role === 'title') return { ...node, text: title.toUpperCase() };
+        if (node.role === 'note') return { ...node, text: reason };
+        if (node.role === 'price') return { ...node, auto: true };
+        return node;
+      });
+      const finalLook: Look = { ...arranged, nodes: finalNodes };
+
+      const nextLooks = shouldCreateNew
+        ? [...looks, finalLook]
+        : looks.map((l) => (l.id === finalLook.id ? finalLook : l));
+
+      get().commitLooks(nextLooks, true);
+      set({ activeLookId: finalLook.id });
+      return finalLook;
     },
 
     createLook() {

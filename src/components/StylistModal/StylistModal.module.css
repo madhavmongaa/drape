@@ -1,0 +1,143 @@
+.layout {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.inputs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.briefGroup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.label {
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.textarea {
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--rule);
+  border-radius: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.45;
+  resize: vertical;
+}
+
+.examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.exampleBtn {
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--rule);
+  background: var(--bg-sunk);
+  color: var(--ink-2);
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.exampleBtn:hover {
+  color: var(--ink);
+  border-color: var(--ink);
+}
+
+.notice {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--danger);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--rule);
+  background: var(--bg-sunk);
+}
+
+.resultBox {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--rule);
+}
+
+.resultHeader {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.resultTitle {
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 400;
+  line-height: 1.1;
+}
+
+.resultPrice {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.piecesGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
+  gap: var(--space-2);
+}
+
+.pieceCard {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pieceWell {
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  background: var(--bg-sunk);
+  overflow: hidden;
+}
+
+.pieceImg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.pieceName {
+  font-size: 11px;
+  line-height: 1.3;
+}
+
+.piecePrice {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.reason {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}

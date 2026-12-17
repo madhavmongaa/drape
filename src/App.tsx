@@ -5,6 +5,7 @@ import { ExportSheet } from './components/ExportSheet/ExportSheet';
 import { GarmentDetail } from './components/GarmentDetail/GarmentDetail';
 import { Inspector } from './components/Inspector/Inspector';
 import { LookTabs } from './components/LookTabs/LookTabs';
+import { StylistModal } from './components/StylistModal/StylistModal';
 import { TopBar, type AppMode, type AppTheme } from './components/TopBar/TopBar';
 import { Button, Sheet, Toast } from './components/ui';
 import { DEFAULT_ARCHIVE_FILTERS, type ArchiveFilters } from './lib/archiveFilter';
@@ -39,6 +40,10 @@ export function App() {
   const [mobileArchiveOpen, setMobileArchiveOpen] = useState(false);
   const [mobileInspectorOpen, setMobileInspectorOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const [stylistState, setStylistState] = useState<{ open: boolean; anchorId: string | null }>({
+    open: false,
+    anchorId: null,
+  });
   const [uploadProgress, setUploadProgress] = useState<UploadProgress | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -66,6 +71,7 @@ export function App() {
   const arrangeLook = useStudio((s) => s.arrangeLook);
   const addTextSticker = useStudio((s) => s.addTextSticker);
   const addPaletteStrip = useStudio((s) => s.addPaletteStrip);
+  const placeOutfitOnBoard = useStudio((s) => s.placeOutfitOnBoard);
   const createLook = useStudio((s) => s.createLook);
   const renameLook = useStudio((s) => s.renameLook);
   const duplicateLook = useStudio((s) => s.duplicateLook);
@@ -267,9 +273,8 @@ export function App() {
   };
 
   const handleStylePiece = (garment: Garment) => {
-    showToast({
-      message: `Stylist opens for "${garment.name}" in Phase 7.`,
-    });
+    setSelectedGarmentId(null);
+    setStylistState({ open: true, anchorId: garment.id });
   };
 
   const handleDeleteLook = (lookId: string) => {
@@ -343,6 +348,7 @@ export function App() {
                     const id = addPaletteStrip(activeLook.id);
                     if (id) setSelectedNodeIds([id]);
                   }}
+                  onOpenStylist={() => setStylistState({ open: true, anchorId: null })}
                   onUndo={undo}
                   onRedo={redo}
                   onUpdateNode={(nodeId, patch) => updateNode(activeLook.id, nodeId, patch)}
@@ -367,6 +373,7 @@ export function App() {
 
             <div className={styles.mobileBar}>
               <Button onClick={() => setMobileArchiveOpen(true)}>Archive ({garments.length})</Button>
+              <Button onClick={() => setStylistState({ open: true, anchorId: null })}>Style</Button>
               <Button onClick={() => setMobileInspectorOpen(true)}>Layers</Button>
             </div>
           </section>
@@ -478,6 +485,29 @@ export function App() {
         looks={looks}
         garments={garments}
         onNotice={(message) => showToast({ message })}
+      />
+
+      <StylistModal
+        open={stylistState.open}
+        initialAnchorId={stylistState.anchorId}
+        garments={garments}
+        onClose={() => setStylistState({ open: false, anchorId: null })}
+        onPlaceOnBoard={(outfit, anchorId) => {
+          const placed = placeOutfitOnBoard({
+            title: outfit.title,
+            pieces: outfit.pieces,
+            reason: outfit.reason,
+            anchorId,
+          });
+          showToast({
+            message: `Placed "${placed.name}" on ${placed.name}.`,
+            actionLabel: 'Undo',
+            onAction: () => {
+              undo();
+              setToast(null);
+            },
+          });
+        }}
       />
 
       <Toast
