@@ -1,18 +1,27 @@
 import { create } from 'zustand';
 import { seedStarterWardrobe } from '../data/starter';
-import type { Garment, Look } from '../types';
+import { SIZE } from '../lib/layouts';
+import type { Garment, GarmentNode, Look } from '../types';
 import { deleteImage, getAll, getMeta, isStorageBlocked, put, remove } from './db';
 import { releaseImage } from './imageCache';
 
 const MAX_UNDO = 50;
 const SAVE_DEBOUNCE_MS = 400;
+const IMAGE_PURGE_DELAY_MS = 10_000;
 
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
+let pendingPurge: { garmentId: string; timer: ReturnType<typeof setTimeout>; run: () => void } | null = null;
 const dirtyGarments = new Set<string>();
 const dirtyLooks = new Set<string>();
 const deletedGarmentIds = new Set<string>();
 const deletedLookIds = new Set<string>();
 let lifecycleBound = false;
+
+export interface DeletedGarmentSnapshot {
+  garment: Garment;
+  previousLooks: Look[];
+  usedInLookNames: string[];
+}
 
 function cloneLooks(looks: Look[]): Look[] {
   return structuredClone(looks);
@@ -31,6 +40,9 @@ export interface StudioState {
   setActiveLookId: (id: string) => void;
   upsertGarment: (garment: Garment) => void;
   deleteGarment: (id: string) => void;
+  deleteGarmentWithUndo: (id: string) => DeletedGarmentSnapshot | null;
+  restoreDeletedGarment: (snapshot: DeletedGarmentSnapshot) => void;
+  addGarmentToActiveLook: (garmentId: string) => Look | null;
   commitLooks: (nextLooks: Look[], recordUndo?: boolean) => void;
   undo: () => void;
   redo: () => void;
@@ -161,6 +173,140 @@ export const useStudio = create<StudioState>((set, get) => {
       dirtyGarments.delete(id);
       deletedGarmentIds.add(id);
       scheduleSave(get);
+    },
+
+    deleteGarmentWithUndo(id) {
+      const { garments, looks } = get();
+      const target = garments.find((g) => g.id === id);
+      if (!target) return null;
+
+      if (pendingPurge) {
+        clearTimeout(pendingPurge.timer);
+        pendingPurge.run();
+        pendingPurge = null;
+      }
+
+      const previousLooks = cloneLooks(looks);
+      const usedInLooks = looks.filter((l) =>
+        l.nodes.some((n) => n.type === 'garment' && n.garmentId === id),
+      );
+      const usedInLookNames = usedInLooks.map((l) => l.name);
+
+      const nextLooks =
+        usedInLooks.length > 0
+          ? looks.map((l) => {
+              const filtered = l.nodes.filter((n) => !(n.type === 'garment' && n.garmentId === id));
+              if (filtered.length === l.nodes.length) return l;
+              dirtyLooks.add(l.id);
+              return { ...l, nodes: filtered, updatedAt: Date.now() };
+            })
+          : looks;
+
+      set({
+        garments: garments.filter((g) => g.id !== id),
+        looks: nextLooks,
+      });
+      dirtyGarments.delete(id);
+      deletedGarmentIds.add(id);
+      scheduleSave(get);
+
+      const runPurge = () => {
+        releaseImage(target.imageId);
+        releaseImage(target.thumbId);
+        if (target.originalImageId !== target.imageId) releaseImage(target.originalImageId);
+        void deleteImage(target.imageId);
+        void deleteImage(target.thumbId);
+        if (target.originalImageId !== target.imageId) void deleteImage(target.originalImageId);
+      };
+
+      pendingPurge = {
+        garmentId: id,
+        timer: setTimeout(() => {
+          runPurge();
+          pendingPurge = null;
+        }, IMAGE_PURGE_DELAY_MS),
+        run: runPurge,
+      };
+
+      return {
+        garment: structuredClone(target),
+        previousLooks,
+        usedInLookNames,
+      };
+    },
+
+    restoreDeletedGarment(snapshot) {
+      if (pendingPurge && pendingPurge.garmentId === snapshot.garment.id) {
+        clearTimeout(pendingPurge.timer);
+        pendingPurge = null;
+      }
+
+      set((state) => {
+        const exists = state.garments.some((g) => g.id === snapshot.garment.id);
+        const garments = exists
+          ? state.garments
+          : [...state.garments, snapshot.garment].sort((a, b) => a.createdAt - b.createdAt);
+        return {
+          garments,
+          looks: cloneLooks(snapshot.previousLooks),
+        };
+      });
+
+      deletedGarmentIds.delete(snapshot.garment.id);
+      dirtyGarments.add(snapshot.garment.id);
+      for (const l of snapshot.previousLooks) {
+        deletedLookIds.delete(l.id);
+        dirtyLooks.add(l.id);
+      }
+      scheduleSave(get);
+    },
+
+    addGarmentToActiveLook(garmentId) {
+      const { garments, looks, activeLookId } = get();
+      const garment = garments.find((g) => g.id === garmentId);
+      if (!garment) return null;
+
+      const targetLook = looks.find((l) => l.id === activeLookId) ?? looks[0];
+      if (!targetLook) return null;
+
+      const board = SIZE[targetLook.format];
+      const h = Math.round(board.h * 0.4);
+      const aspect = garment.imageH > 0 ? garment.imageW / garment.imageH : 0.75;
+      const w = Math.max(80, Math.round(h * aspect));
+
+      let x = Math.round(board.w / 2);
+      let y = Math.round(board.h / 2);
+      const existingAtCentre = targetLook.nodes.filter(
+        (n) => Math.abs(n.x - x) < 20 && Math.abs(n.y - y) < 20,
+      ).length;
+      if (existingAtCentre > 0) {
+        const offset = (targetLook.nodes.length % 5) * 28;
+        x = Math.min(board.w - 60, x + offset);
+        y = Math.min(board.h - 60, y + offset);
+      }
+
+      const newNode: GarmentNode = {
+        id: crypto.randomUUID(),
+        type: 'garment',
+        garmentId: garment.id,
+        x,
+        y,
+        w,
+        h,
+        rotation: 0,
+        fit: garment.cleanup === 'cutout' ? 'contain' : 'cover',
+      };
+
+      const updatedLook: Look = {
+        ...targetLook,
+        template: null,
+        nodes: [...targetLook.nodes, newNode],
+        updatedAt: Date.now(),
+      };
+
+      const nextLooks = looks.map((l) => (l.id === targetLook.id ? updatedLook : l));
+      get().commitLooks(nextLooks, true);
+      return updatedLook;
     },
 
     commitLooks(nextLooks, recordUndo = true) {

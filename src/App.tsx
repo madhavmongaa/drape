@@ -1,7 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { ArchivePanel } from './components/ArchivePanel/ArchivePanel';
+import { GarmentDetail } from './components/GarmentDetail/GarmentDetail';
 import { TopBar, type AppMode, type AppTheme } from './components/TopBar/TopBar';
+import { Button, Sheet, Toast } from './components/ui';
+import { DEFAULT_ARCHIVE_FILTERS, type ArchiveFilters } from './lib/archiveFilter';
 import { formatINR } from './lib/money';
 import { useStudio } from './store/useStudio';
+import type { Garment } from './types';
 import styles from './App.module.css';
 
 function readInitialTheme(): AppTheme {
@@ -14,9 +19,20 @@ function readInitialTheme(): AppTheme {
   return 'paper';
 }
 
+interface ToastState {
+  message: string;
+  actionLabel?: string;
+  onAction?: () => void;
+}
+
 export function App() {
   const [mode, setMode] = useState<AppMode>('studio');
   const [theme, setTheme] = useState<AppTheme>(readInitialTheme);
+  const [filters, setFilters] = useState<ArchiveFilters>(DEFAULT_ARCHIVE_FILTERS);
+  const [selectedGarmentId, setSelectedGarmentId] = useState<string | null>(null);
+  const [mobileArchiveOpen, setMobileArchiveOpen] = useState(false);
+  const [toast, setToast] = useState<ToastState | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const init = useStudio((s) => s.init);
   const initialized = useStudio((s) => s.initialized);
@@ -24,6 +40,11 @@ export function App() {
   const garments = useStudio((s) => s.garments);
   const looks = useStudio((s) => s.looks);
   const activeLookId = useStudio((s) => s.activeLookId);
+  const upsertGarment = useStudio((s) => s.upsertGarment);
+  const deleteGarmentWithUndo = useStudio((s) => s.deleteGarmentWithUndo);
+  const restoreDeletedGarment = useStudio((s) => s.restoreDeletedGarment);
+  const addGarmentToActiveLook = useStudio((s) => s.addGarmentToActiveLook);
+  const undo = useStudio((s) => s.undo);
 
   useEffect(() => {
     void init();
@@ -38,6 +59,21 @@ export function App() {
     }
   }, [theme]);
 
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
+  const showToast = (next: ToastState, durationMs = 6000) => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    setToast(next);
+    toastTimerRef.current = setTimeout(() => {
+      setToast(null);
+      toastTimerRef.current = null;
+    }, durationMs);
+  };
+
   const toggleTheme = () => setTheme((prev) => (prev === 'paper' ? 'darkroom' : 'paper'));
 
   const activeLook = looks.find((l) => l.id === activeLookId) ?? looks[0] ?? null;
@@ -49,21 +85,55 @@ export function App() {
       }, 0)
     : 0;
 
+  const selectedGarment = garments.find((g) => g.id === selectedGarmentId) ?? null;
+
+  const handleDeleteGarment = (garment: Garment) => {
+    const snapshot = deleteGarmentWithUndo(garment.id);
+    if (!snapshot) return;
+
+    const lookInfo =
+      snapshot.usedInLookNames.length > 0
+        ? ` (removed from ${snapshot.usedInLookNames.join(', ')})`
+        : '';
+
+    showToast(
+      {
+        message: `Deleted "${garment.name}"${lookInfo}.`,
+        actionLabel: 'Undo',
+        onAction: () => {
+          restoreDeletedGarment(snapshot);
+          setToast(null);
+        },
+      },
+      8000,
+    );
+  };
+
+  const handleAddToBoard = (garment: Garment) => {
+    const updatedLook = addGarmentToActiveLook(garment.id);
+    if (!updatedLook) return;
+    showToast({
+      message: `Added "${garment.name}" to ${updatedLook.name}.`,
+      actionLabel: 'Undo',
+      onAction: () => {
+        undo();
+        setToast(null);
+      },
+    });
+  };
+
+  const handleStylePiece = (garment: Garment) => {
+    showToast({
+      message: `Stylist opens for "${garment.name}" in Phase 7.`,
+    });
+  };
+
   return (
     <div className={styles.shell}>
       <TopBar mode={mode} onModeChange={setMode} theme={theme} onToggleTheme={toggleTheme} />
 
       {storageBlocked ? (
-        <div
-          role="status"
-          style={{
-            padding: 'var(--space-2) var(--space-4)',
-            borderBottom: '1px solid var(--rule)',
-            background: 'var(--bg-sunk)',
-            fontSize: '12px',
-            color: 'var(--ink-2)',
-          }}
-        >
+        <div role="status" className={styles.storageBanner}>
           Browser storage is blocked. Changes stay in memory for this session.
         </div>
       ) : null}
@@ -71,10 +141,16 @@ export function App() {
       {mode === 'studio' ? (
         <main className={styles.studio}>
           <aside className={styles.archive} aria-label="Archive">
-            <h1 className={styles.sectionTitle}>Archive</h1>
-            <p className="mono" style={{ fontSize: '12px', color: 'var(--ink-2)' }} data-testid="archive-count">
-              {initialized ? `${garments.length} garments` : 'Loading…'}
-            </p>
+            <ArchivePanel
+              garments={garments}
+              initialized={initialized}
+              filters={filters}
+              onFiltersChange={setFilters}
+              onClearFilters={() => setFilters(DEFAULT_ARCHIVE_FILTERS)}
+              onOpenDetail={(g) => setSelectedGarmentId(g.id)}
+              onAddToBoard={handleAddToBoard}
+              onStylePiece={handleStylePiece}
+            />
           </aside>
 
           <section className={styles.boardArea} aria-label="Board">
@@ -87,6 +163,10 @@ export function App() {
                   ? `${activeLook.format} · ${formatINR(activeTotal)}`
                   : `1080 × 1350 · ${formatINR(0)}`}
               </span>
+            </div>
+
+            <div className={styles.mobileBar}>
+              <Button onClick={() => setMobileArchiveOpen(true)}>Archive ({garments.length})</Button>
             </div>
           </section>
 
@@ -105,6 +185,50 @@ export function App() {
           </div>
         </main>
       )}
+
+      <Sheet
+        open={mobileArchiveOpen}
+        onClose={() => setMobileArchiveOpen(false)}
+        title="Archive"
+      >
+        <div className={styles.mobileSheetBody}>
+          <ArchivePanel
+            garments={garments}
+            initialized={initialized}
+            filters={filters}
+            onFiltersChange={setFilters}
+            onClearFilters={() => setFilters(DEFAULT_ARCHIVE_FILTERS)}
+            onOpenDetail={(g) => {
+              setMobileArchiveOpen(false);
+              setSelectedGarmentId(g.id);
+            }}
+            onAddToBoard={handleAddToBoard}
+            onStylePiece={handleStylePiece}
+            hideHeading
+          />
+        </div>
+      </Sheet>
+
+      <GarmentDetail
+        garment={selectedGarment}
+        onClose={() => setSelectedGarmentId(null)}
+        onUpdate={upsertGarment}
+        onDelete={handleDeleteGarment}
+        onAddToBoard={handleAddToBoard}
+        onStylePiece={handleStylePiece}
+        onFilterColorFamily={(family) =>
+          setFilters((prev) => ({
+            ...prev,
+            colorFamily: family,
+          }))
+        }
+      />
+
+      <Toast
+        message={toast?.message ?? null}
+        actionLabel={toast?.actionLabel}
+        onAction={toast?.onAction}
+      />
     </div>
   );
 }
