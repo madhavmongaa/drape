@@ -40,3 +40,9 @@
   opacity: 0.4;
   cursor: not-allowed;
 }
+
+@media (max-width: 767px) {
+  .btn {
+    min-height: 44px;
+  }
+}

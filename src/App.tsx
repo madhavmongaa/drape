@@ -1,15 +1,21 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { ArchivePanel } from './components/ArchivePanel/ArchivePanel';
 import { BoardCanvas } from './components/BoardCanvas/BoardCanvas';
-import { ExportSheet } from './components/ExportSheet/ExportSheet';
 import { GarmentDetail } from './components/GarmentDetail/GarmentDetail';
 import { Inspector } from './components/Inspector/Inspector';
-import { LookbookViewer } from './components/LookbookViewer/LookbookViewer';
 import { LookTabs } from './components/LookTabs/LookTabs';
-import { ShareDialog } from './components/ShareDialog/ShareDialog';
-import { StylistModal } from './components/StylistModal/StylistModal';
 import { TopBar, type AppMode, type AppTheme } from './components/TopBar/TopBar';
 import { Button, Sheet, Toast } from './components/ui';
+
+const loadLookbookViewer = () => import('./components/LookbookViewer/LookbookViewer');
+const loadExportSheet = () => import('./components/ExportSheet/ExportSheet');
+const loadShareDialog = () => import('./components/ShareDialog/ShareDialog');
+const loadStylistModal = () => import('./components/StylistModal/StylistModal');
+
+const LookbookViewer = lazy(() => loadLookbookViewer().then((m) => ({ default: m.LookbookViewer })));
+const ExportSheet = lazy(() => loadExportSheet().then((m) => ({ default: m.ExportSheet })));
+const ShareDialog = lazy(() => loadShareDialog().then((m) => ({ default: m.ShareDialog })));
+const StylistModal = lazy(() => loadStylistModal().then((m) => ({ default: m.StylistModal })));
 import { mergeAiTags } from './lib/aiClient';
 import { DEFAULT_ARCHIVE_FILTERS, type ArchiveFilters } from './lib/archiveFilter';
 import { processUploadBatch, type UploadProgress } from './lib/processUpload';
@@ -115,6 +121,27 @@ export function App() {
   useEffect(() => {
     void init();
   }, [init]);
+
+  // Prefetch secondary views once initialized and browser is idle so they work offline
+  useEffect(() => {
+    if (!initialized) return;
+    const prefetch = () => {
+      void loadLookbookViewer();
+      void loadExportSheet();
+      void loadShareDialog();
+      void loadStylistModal();
+    };
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof w.requestIdleCallback === 'function') {
+      const id = w.requestIdleCallback(prefetch, { timeout: 2000 });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const timer = setTimeout(prefetch, 1200);
+    return () => clearTimeout(timer);
+  }, [initialized]);
 
   // Decode read-only shared link (#s=...) once starter garments are initialized and on hashchange
   useEffect(() => {
@@ -506,29 +533,31 @@ export function App() {
           </aside>
         </main>
       ) : (
-        <LookbookViewer
-          looks={sharedData ? sharedData.looks : looks}
-          garments={sharedData ? sharedData.garments : garments}
-          isShared={Boolean(sharedData)}
-          shareError={shareError}
-          onBackToStudio={() => handleModeChange('studio')}
-          onCopyToStudio={
-            sharedData
-              ? () => {
-                  const newGarments = sharedData.garments.filter((g) => !g.id.startsWith('starter-'));
-                  const newLooks = sharedData.looks.map((l, idx) => ({
-                    ...structuredClone(l),
-                    id: crypto.randomUUID(),
-                    order: looks.length + idx,
-                  }));
-                  importArchiveAndLooks(newGarments, newLooks);
-                  handleModeChange('studio');
-                  showToast({ message: 'Copied shared lookbook to your Studio.' });
-                }
-              : undefined
-          }
-          onNotice={(message) => showToast({ message })}
-        />
+        <Suspense fallback={null}>
+          <LookbookViewer
+            looks={sharedData ? sharedData.looks : looks}
+            garments={sharedData ? sharedData.garments : garments}
+            isShared={Boolean(sharedData)}
+            shareError={shareError}
+            onBackToStudio={() => handleModeChange('studio')}
+            onCopyToStudio={
+              sharedData
+                ? () => {
+                    const newGarments = sharedData.garments.filter((g) => !g.id.startsWith('starter-'));
+                    const newLooks = sharedData.looks.map((l, idx) => ({
+                      ...structuredClone(l),
+                      id: crypto.randomUUID(),
+                      order: looks.length + idx,
+                    }));
+                    importArchiveAndLooks(newGarments, newLooks);
+                    handleModeChange('studio');
+                    showToast({ message: 'Copied shared lookbook to your Studio.' });
+                  }
+                : undefined
+            }
+            onNotice={(message) => showToast({ message })}
+          />
+        </Suspense>
       )}
 
       <Sheet
@@ -603,46 +632,48 @@ export function App() {
         }
       />
 
-      <ShareDialog
-        open={shareOpen}
-        onClose={() => setShareOpen(false)}
-        garments={garments}
-        looks={looks}
-        onImport={importArchiveAndLooks}
-        onNotice={(message) => showToast({ message })}
-      />
+      <Suspense fallback={null}>
+        <ShareDialog
+          open={shareOpen}
+          onClose={() => setShareOpen(false)}
+          garments={garments}
+          looks={looks}
+          onImport={importArchiveAndLooks}
+          onNotice={(message) => showToast({ message })}
+        />
 
-      <ExportSheet
-        open={exportOpen}
-        onClose={() => setExportOpen(false)}
-        activeLook={activeLook}
-        looks={looks}
-        garments={garments}
-        onNotice={(message) => showToast({ message })}
-      />
+        <ExportSheet
+          open={exportOpen}
+          onClose={() => setExportOpen(false)}
+          activeLook={activeLook}
+          looks={looks}
+          garments={garments}
+          onNotice={(message) => showToast({ message })}
+        />
 
-      <StylistModal
-        open={stylistState.open}
-        initialAnchorId={stylistState.anchorId}
-        garments={garments}
-        onClose={() => setStylistState({ open: false, anchorId: null })}
-        onPlaceOnBoard={(outfit, anchorId) => {
-          const placed = placeOutfitOnBoard({
-            title: outfit.title,
-            pieces: outfit.pieces,
-            reason: outfit.reason,
-            anchorId,
-          });
-          showToast({
-            message: `Placed "${placed.name}" on ${placed.name}.`,
-            actionLabel: 'Undo',
-            onAction: () => {
-              undo();
-              setToast(null);
-            },
-          });
-        }}
-      />
+        <StylistModal
+          open={stylistState.open}
+          initialAnchorId={stylistState.anchorId}
+          garments={garments}
+          onClose={() => setStylistState({ open: false, anchorId: null })}
+          onPlaceOnBoard={(outfit, anchorId) => {
+            const placed = placeOutfitOnBoard({
+              title: outfit.title,
+              pieces: outfit.pieces,
+              reason: outfit.reason,
+              anchorId,
+            });
+            showToast({
+              message: `Outfit placed on ${placed.name}.`,
+              actionLabel: 'Undo',
+              onAction: () => {
+                undo();
+                setToast(null);
+              },
+            });
+          }}
+        />
+      </Suspense>
 
       <Toast
         message={toast?.message ?? null}

@@ -59,3 +59,9 @@
   gap: var(--space-1);
   flex-shrink: 0;
 }
+
+@media (max-width: 767px) {
+  .tab {
+    min-height: 44px;
+  }
+}
