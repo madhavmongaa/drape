@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArchivePanel } from './components/ArchivePanel/ArchivePanel';
 import { BoardCanvas } from './components/BoardCanvas/BoardCanvas';
+import { ExportSheet } from './components/ExportSheet/ExportSheet';
 import { GarmentDetail } from './components/GarmentDetail/GarmentDetail';
 import { Inspector } from './components/Inspector/Inspector';
 import { LookTabs } from './components/LookTabs/LookTabs';
@@ -37,6 +38,7 @@ export function App() {
   const [snapEnabled, setSnapEnabled] = useState(true);
   const [mobileArchiveOpen, setMobileArchiveOpen] = useState(false);
   const [mobileInspectorOpen, setMobileInspectorOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<UploadProgress | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -286,7 +288,14 @@ export function App() {
 
   return (
     <div className={styles.shell}>
-      <TopBar mode={mode} onModeChange={setMode} theme={theme} onToggleTheme={toggleTheme} />
+      <TopBar
+        mode={mode}
+        onModeChange={setMode}
+        theme={theme}
+        onToggleTheme={toggleTheme}
+        canExport={Boolean(activeLook)}
+        onExport={() => setExportOpen(true)}
+      />
 
       {storageBlocked ? (
         <div role="status" className={styles.storageBanner}>
@@ -460,6 +469,15 @@ export function App() {
             colorFamily: family,
           }))
         }
+      />
+
+      <ExportSheet
+        open={exportOpen}
+        onClose={() => setExportOpen(false)}
+        activeLook={activeLook}
+        looks={looks}
+        garments={garments}
+        onNotice={(message) => showToast({ message })}
       />
 
       <Toast

@@ -10,6 +10,8 @@ interface TopBarProps {
   onModeChange: (mode: AppMode) => void;
   theme: AppTheme;
   onToggleTheme: () => void;
+  canExport?: boolean;
+  onExport?: () => void;
 }
 
 const MODE_TABS: TabOption<AppMode>[] = [
@@ -17,7 +19,14 @@ const MODE_TABS: TabOption<AppMode>[] = [
   { value: 'lookbook', label: 'Lookbook' },
 ];
 
-export function TopBar({ mode, onModeChange, theme, onToggleTheme }: TopBarProps) {
+export function TopBar({
+  mode,
+  onModeChange,
+  theme,
+  onToggleTheme,
+  canExport = false,
+  onExport,
+}: TopBarProps) {
   const isDarkroom = theme === 'darkroom';
 
   return (
@@ -40,7 +49,13 @@ export function TopBar({ mode, onModeChange, theme, onToggleTheme }: TopBarProps
           <span className={styles.themeLabel}>Share</span>
         </Button>
 
-        <Button variant="primary" disabled aria-label="Export PNG" title="Export (available once looks exist)">
+        <Button
+          variant="primary"
+          disabled={!canExport}
+          onClick={onExport}
+          aria-label="Export PNG"
+          title={canExport ? 'Export PNG' : 'Export (available once looks exist)'}
+        >
           <Download size={16} strokeWidth={1.5} />
           <span className={styles.themeLabel}>Export</span>
         </Button>
