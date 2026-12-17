@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArchivePanel } from './components/ArchivePanel/ArchivePanel';
+import { BoardCanvas } from './components/BoardCanvas/BoardCanvas';
 import { GarmentDetail } from './components/GarmentDetail/GarmentDetail';
+import { Inspector } from './components/Inspector/Inspector';
+import { LookTabs } from './components/LookTabs/LookTabs';
 import { TopBar, type AppMode, type AppTheme } from './components/TopBar/TopBar';
 import { Button, Sheet, Toast } from './components/ui';
 import { DEFAULT_ARCHIVE_FILTERS, type ArchiveFilters } from './lib/archiveFilter';
-import { formatINR } from './lib/money';
 import { processUploadBatch, type UploadProgress } from './lib/processUpload';
 import { useStudio } from './store/useStudio';
 import type { Garment } from './types';
@@ -31,7 +33,10 @@ export function App() {
   const [theme, setTheme] = useState<AppTheme>(readInitialTheme);
   const [filters, setFilters] = useState<ArchiveFilters>(DEFAULT_ARCHIVE_FILTERS);
   const [selectedGarmentId, setSelectedGarmentId] = useState<string | null>(null);
+  const [selectedNodeIds, setSelectedNodeIds] = useState<string[]>([]);
+  const [snapEnabled, setSnapEnabled] = useState(true);
   const [mobileArchiveOpen, setMobileArchiveOpen] = useState(false);
+  const [mobileInspectorOpen, setMobileInspectorOpen] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<UploadProgress | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -42,12 +47,27 @@ export function App() {
   const garments = useStudio((s) => s.garments);
   const looks = useStudio((s) => s.looks);
   const activeLookId = useStudio((s) => s.activeLookId);
+  const past = useStudio((s) => s.past);
+  const future = useStudio((s) => s.future);
+
+  const setActiveLookId = useStudio((s) => s.setActiveLookId);
   const upsertGarment = useStudio((s) => s.upsertGarment);
-  const flush = useStudio((s) => s.flush);
   const deleteGarmentWithUndo = useStudio((s) => s.deleteGarmentWithUndo);
   const restoreDeletedGarment = useStudio((s) => s.restoreDeletedGarment);
   const addGarmentToActiveLook = useStudio((s) => s.addGarmentToActiveLook);
+  const updateNode = useStudio((s) => s.updateNode);
+  const deleteNodes = useStudio((s) => s.deleteNodes);
+  const duplicateNodes = useStudio((s) => s.duplicateNodes);
+  const reorderNode = useStudio((s) => s.reorderNode);
+  const setLookFormat = useStudio((s) => s.setLookFormat);
+  const createLook = useStudio((s) => s.createLook);
+  const renameLook = useStudio((s) => s.renameLook);
+  const duplicateLook = useStudio((s) => s.duplicateLook);
+  const reorderLook = useStudio((s) => s.reorderLook);
+  const deleteLook = useStudio((s) => s.deleteLook);
   const undo = useStudio((s) => s.undo);
+  const redo = useStudio((s) => s.redo);
+  const flush = useStudio((s) => s.flush);
 
   useEffect(() => {
     void init();
@@ -68,6 +88,18 @@ export function App() {
     };
   }, []);
 
+  const activeLook = looks.find((l) => l.id === activeLookId) ?? looks[0] ?? null;
+
+  // Clear stale node selection when look or nodes change
+  useEffect(() => {
+    if (!activeLook) {
+      setSelectedNodeIds([]);
+      return;
+    }
+    const valid = new Set(activeLook.nodes.map((n) => n.id));
+    setSelectedNodeIds((prev) => prev.filter((id) => valid.has(id)));
+  }, [activeLook]);
+
   const showToast = (next: ToastState, durationMs = 6000) => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     setToast(next);
@@ -85,6 +117,7 @@ export function App() {
     }).then(() => flush());
   };
 
+  // Global paste for image files
   useEffect(() => {
     if (mode !== 'studio') return;
     const onPaste = (e: ClipboardEvent) => {
@@ -110,17 +143,84 @@ export function App() {
     return () => window.removeEventListener('paste', onPaste);
   }, [mode]);
 
+  // Board keyboard shortcuts
+  useEffect(() => {
+    if (mode !== 'studio' || !activeLook) return;
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) {
+        return;
+      }
+
+      const meta = e.metaKey || e.ctrlKey;
+
+      if (meta && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) redo();
+        else undo();
+        return;
+      }
+
+      if (meta && e.key.toLowerCase() === 'd' && selectedNodeIds.length > 0) {
+        e.preventDefault();
+        const created = duplicateNodes(activeLook.id, selectedNodeIds);
+        if (created.length > 0) setSelectedNodeIds(created);
+        return;
+      }
+
+      if (e.key === 'Escape' && selectedNodeIds.length > 0) {
+        e.preventDefault();
+        setSelectedNodeIds([]);
+        return;
+      }
+
+      if ((e.key === 'Delete' || e.key === 'Backspace') && selectedNodeIds.length > 0) {
+        e.preventDefault();
+        deleteNodes(activeLook.id, selectedNodeIds);
+        setSelectedNodeIds([]);
+        return;
+      }
+
+      if (selectedNodeIds.length === 1) {
+        const nodeId = selectedNodeIds[0];
+        const node = activeLook.nodes.find((n) => n.id === nodeId);
+        if (!node) return;
+
+        if (e.key === '[') {
+          e.preventDefault();
+          reorderNode(activeLook.id, nodeId, 'backward');
+          return;
+        }
+        if (e.key === ']') {
+          e.preventDefault();
+          reorderNode(activeLook.id, nodeId, 'forward');
+          return;
+        }
+
+        const step = e.shiftKey ? 10 : 1;
+        if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          updateNode(activeLook.id, nodeId, { x: node.x - step });
+        } else if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          updateNode(activeLook.id, nodeId, { x: node.x + step });
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          updateNode(activeLook.id, nodeId, { y: node.y - step });
+        } else if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          updateNode(activeLook.id, nodeId, { y: node.y + step });
+        }
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mode, activeLook, selectedNodeIds, undo, redo, duplicateNodes, deleteNodes, reorderNode, updateNode]);
+
   const toggleTheme = () => setTheme((prev) => (prev === 'paper' ? 'darkroom' : 'paper'));
-
-  const activeLook = looks.find((l) => l.id === activeLookId) ?? looks[0] ?? null;
-  const activeTotal = activeLook
-    ? activeLook.nodes.reduce((sum, node) => {
-        if (node.type !== 'garment') return sum;
-        const g = garments.find((item) => item.id === node.garmentId);
-        return sum + (g?.price ?? 0);
-      }, 0)
-    : 0;
-
   const selectedGarment = garments.find((g) => g.id === selectedGarmentId) ?? null;
 
   const handleDeleteGarment = (garment: Garment) => {
@@ -148,6 +248,8 @@ export function App() {
   const handleAddToBoard = (garment: Garment) => {
     const updatedLook = addGarmentToActiveLook(garment.id);
     if (!updatedLook) return;
+    const last = updatedLook.nodes[updatedLook.nodes.length - 1];
+    if (last) setSelectedNodeIds([last.id]);
     showToast({
       message: `Added "${garment.name}" to ${updatedLook.name}.`,
       actionLabel: 'Undo',
@@ -161,6 +263,20 @@ export function App() {
   const handleStylePiece = (garment: Garment) => {
     showToast({
       message: `Stylist opens for "${garment.name}" in Phase 7.`,
+    });
+  };
+
+  const handleDeleteLook = (lookId: string) => {
+    const target = looks.find((l) => l.id === lookId);
+    if (!target || looks.length <= 1) return;
+    deleteLook(lookId);
+    showToast({
+      message: `Deleted "${target.name}".`,
+      actionLabel: 'Undo',
+      onAction: () => {
+        undo();
+        setToast(null);
+      },
     });
   };
 
@@ -192,27 +308,65 @@ export function App() {
           </aside>
 
           <section className={styles.boardArea} aria-label="Board">
-            <div className={styles.boardPlaceholder}>
-              <span className="display" style={{ fontSize: '40px' }} data-testid="active-look-name">
-                {activeLook ? activeLook.name.toUpperCase() : 'LOOK 01'}
-              </span>
-              <span className="mono" style={{ fontSize: '12px', color: 'var(--ink-2)' }} data-testid="active-look-meta">
-                {activeLook
-                  ? `${activeLook.format} · ${formatINR(activeTotal)}`
-                  : `1080 × 1350 · ${formatINR(0)}`}
-              </span>
-            </div>
+            {activeLook ? (
+              <>
+                <BoardCanvas
+                  look={activeLook}
+                  garments={garments}
+                  selectedIds={selectedNodeIds}
+                  snapEnabled={snapEnabled}
+                  canUndo={past.length > 0}
+                  canRedo={future.length > 0}
+                  onSelectIds={setSelectedNodeIds}
+                  onToggleSnap={() => setSnapEnabled((v) => !v)}
+                  onFormatChange={(fmt) => setLookFormat(activeLook.id, fmt)}
+                  onUndo={undo}
+                  onRedo={redo}
+                  onUpdateNode={(nodeId, patch) => updateNode(activeLook.id, nodeId, patch)}
+                  onDropGarment={(garmentId, x, y) => {
+                    const updated = addGarmentToActiveLook(garmentId, { x, y });
+                    const last = updated?.nodes[updated.nodes.length - 1];
+                    if (last) setSelectedNodeIds([last.id]);
+                  }}
+                />
+                <LookTabs
+                  looks={looks}
+                  activeLookId={activeLook.id}
+                  onSelectLook={setActiveLookId}
+                  onCreateLook={() => createLook()}
+                  onRenameLook={renameLook}
+                  onDuplicateLook={(id) => duplicateLook(id)}
+                  onReorderLook={reorderLook}
+                  onDeleteLook={handleDeleteLook}
+                />
+              </>
+            ) : null}
 
             <div className={styles.mobileBar}>
               <Button onClick={() => setMobileArchiveOpen(true)}>Archive ({garments.length})</Button>
+              <Button onClick={() => setMobileInspectorOpen(true)}>Layers</Button>
             </div>
           </section>
 
           <aside className={styles.inspector} aria-label="Inspector">
-            <h2 className={styles.sectionTitle}>Inspector</h2>
-            <p className={styles.caption}>
-              {looks.length} {looks.length === 1 ? 'look' : 'looks'} in store. Layer controls land in Phase 4.
-            </p>
+            {activeLook ? (
+              <Inspector
+                look={activeLook}
+                garments={garments}
+                selectedIds={selectedNodeIds}
+                onSelectIds={setSelectedNodeIds}
+                onUpdateNode={(nodeId, patch) => updateNode(activeLook.id, nodeId, patch)}
+                onReorderNode={(nodeId, action) => reorderNode(activeLook.id, nodeId, action)}
+                onDuplicateNodes={(ids) => {
+                  const created = duplicateNodes(activeLook.id, ids);
+                  if (created.length > 0) setSelectedNodeIds(created);
+                }}
+                onDeleteNodes={(ids) => {
+                  deleteNodes(activeLook.id, ids);
+                  setSelectedNodeIds([]);
+                }}
+              />
+            ) : null}
           </aside>
         </main>
       ) : (
@@ -241,12 +395,42 @@ export function App() {
               setMobileArchiveOpen(false);
               setSelectedGarmentId(g.id);
             }}
-            onAddToBoard={handleAddToBoard}
+            onAddToBoard={(g) => {
+              handleAddToBoard(g);
+              setMobileArchiveOpen(false);
+            }}
             onStylePiece={handleStylePiece}
             onUploadFiles={handleUploadFiles}
             hideHeading
           />
         </div>
+      </Sheet>
+
+      <Sheet
+        open={mobileInspectorOpen}
+        onClose={() => setMobileInspectorOpen(false)}
+        title="Inspector"
+      >
+        {activeLook ? (
+          <div className={styles.mobileSheetBody}>
+            <Inspector
+              look={activeLook}
+              garments={garments}
+              selectedIds={selectedNodeIds}
+              onSelectIds={setSelectedNodeIds}
+              onUpdateNode={(nodeId, patch) => updateNode(activeLook.id, nodeId, patch)}
+              onReorderNode={(nodeId, action) => reorderNode(activeLook.id, nodeId, action)}
+              onDuplicateNodes={(ids) => {
+                const created = duplicateNodes(activeLook.id, ids);
+                if (created.length > 0) setSelectedNodeIds(created);
+              }}
+              onDeleteNodes={(ids) => {
+                deleteNodes(activeLook.id, ids);
+                setSelectedNodeIds([]);
+              }}
+            />
+          </div>
+        ) : null}
       </Sheet>
 
       <GarmentDetail

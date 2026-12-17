@@ -1,7 +1,8 @@
 import { create } from 'zustand';
 import { seedStarterWardrobe } from '../data/starter';
-import { SIZE } from '../lib/layouts';
-import type { Garment, GarmentNode, Look } from '../types';
+import { clampNodeToBoard, switchLookFormat } from '../lib/boardGeometry';
+import { SIZE, type Format } from '../lib/layouts';
+import type { BoardNode, Garment, GarmentNode, Look } from '../types';
 import { deleteImage, getAll, getMeta, isStorageBlocked, put, remove } from './db';
 import { releaseImage } from './imageCache';
 
@@ -42,7 +43,17 @@ export interface StudioState {
   deleteGarment: (id: string) => void;
   deleteGarmentWithUndo: (id: string) => DeletedGarmentSnapshot | null;
   restoreDeletedGarment: (snapshot: DeletedGarmentSnapshot) => void;
-  addGarmentToActiveLook: (garmentId: string) => Look | null;
+  addGarmentToActiveLook: (garmentId: string, position?: { x: number; y: number }) => Look | null;
+  updateNode: (lookId: string, nodeId: string, patch: Partial<BoardNode>, clearTemplate?: boolean) => void;
+  deleteNodes: (lookId: string, nodeIds: string[]) => void;
+  duplicateNodes: (lookId: string, nodeIds: string[]) => string[];
+  reorderNode: (lookId: string, nodeId: string, action: 'forward' | 'backward' | 'front' | 'back') => void;
+  setLookFormat: (lookId: string, format: Format) => void;
+  createLook: () => Look;
+  renameLook: (lookId: string, name: string) => void;
+  duplicateLook: (lookId: string) => Look | null;
+  reorderLook: (lookId: string, delta: -1 | 1) => void;
+  deleteLook: (lookId: string) => void;
   commitLooks: (nextLooks: Look[], recordUndo?: boolean) => void;
   undo: () => void;
   redo: () => void;
@@ -264,7 +275,7 @@ export const useStudio = create<StudioState>((set, get) => {
       scheduleSave(get);
     },
 
-    addGarmentToActiveLook(garmentId) {
+    addGarmentToActiveLook(garmentId, position) {
       const { garments, looks, activeLookId } = get();
       const garment = garments.find((g) => g.id === garmentId);
       if (!garment) return null;
@@ -277,23 +288,26 @@ export const useStudio = create<StudioState>((set, get) => {
       const aspect = garment.imageH > 0 ? garment.imageW / garment.imageH : 0.75;
       const w = Math.max(80, Math.round(h * aspect));
 
-      let x = Math.round(board.w / 2);
-      let y = Math.round(board.h / 2);
-      const existingAtCentre = targetLook.nodes.filter(
-        (n) => Math.abs(n.x - x) < 20 && Math.abs(n.y - y) < 20,
-      ).length;
-      if (existingAtCentre > 0) {
-        const offset = (targetLook.nodes.length % 5) * 28;
-        x = Math.min(board.w - 60, x + offset);
-        y = Math.min(board.h - 60, y + offset);
+      let x = position ? Math.round(position.x) : Math.round(board.w / 2);
+      let y = position ? Math.round(position.y) : Math.round(board.h / 2);
+      if (!position) {
+        const existingAtCentre = targetLook.nodes.filter(
+          (n) => Math.abs(n.x - x) < 20 && Math.abs(n.y - y) < 20,
+        ).length;
+        if (existingAtCentre > 0) {
+          const offset = (targetLook.nodes.length % 5) * 28;
+          x = Math.min(board.w - 60, x + offset);
+          y = Math.min(board.h - 60, y + offset);
+        }
       }
+      const clamped = clampNodeToBoard(x, y, w, h, board.w, board.h);
 
       const newNode: GarmentNode = {
         id: crypto.randomUUID(),
         type: 'garment',
         garmentId: garment.id,
-        x,
-        y,
+        x: Math.round(clamped.x),
+        y: Math.round(clamped.y),
         w,
         h,
         rotation: 0,
@@ -310,6 +324,168 @@ export const useStudio = create<StudioState>((set, get) => {
       const nextLooks = looks.map((l) => (l.id === targetLook.id ? updatedLook : l));
       get().commitLooks(nextLooks, true);
       return updatedLook;
+    },
+
+    updateNode(lookId, nodeId, patch, clearTemplate = true) {
+      const looks = get().looks;
+      const look = looks.find((l) => l.id === lookId);
+      if (!look) return;
+      const board = SIZE[look.format];
+      const nextNodes = look.nodes.map((node) => {
+        if (node.id !== nodeId) return node;
+        const merged = { ...node, ...patch } as BoardNode;
+        const clamped = clampNodeToBoard(merged.x, merged.y, merged.w, merged.h, board.w, board.h);
+        return {
+          ...merged,
+          x: Math.round(clamped.x),
+          y: Math.round(clamped.y),
+          w: Math.max(20, Math.round(merged.w)),
+          h: Math.max(20, Math.round(merged.h)),
+        };
+      });
+      const nextLooks = looks.map((l) =>
+        l.id === lookId
+          ? {
+              ...l,
+              template: clearTemplate ? null : l.template,
+              nodes: nextNodes,
+              updatedAt: Date.now(),
+            }
+          : l,
+      );
+      get().commitLooks(nextLooks, true);
+    },
+
+    deleteNodes(lookId, nodeIds) {
+      if (nodeIds.length === 0) return;
+      const idSet = new Set(nodeIds);
+      const nextLooks = get().looks.map((l) =>
+        l.id === lookId
+          ? {
+              ...l,
+              template: null,
+              nodes: l.nodes.filter((n) => !idSet.has(n.id)),
+              updatedAt: Date.now(),
+            }
+          : l,
+      );
+      get().commitLooks(nextLooks, true);
+    },
+
+    duplicateNodes(lookId, nodeIds) {
+      const look = get().looks.find((l) => l.id === lookId);
+      if (!look || nodeIds.length === 0) return [];
+      const idSet = new Set(nodeIds);
+      const board = SIZE[look.format];
+      const clones: BoardNode[] = [];
+      for (const n of look.nodes) {
+        if (!idSet.has(n.id)) continue;
+        const clamped = clampNodeToBoard(n.x + 28, n.y + 28, n.w, n.h, board.w, board.h);
+        clones.push({
+          ...structuredClone(n),
+          id: crypto.randomUUID(),
+          x: Math.round(clamped.x),
+          y: Math.round(clamped.y),
+        });
+      }
+      if (clones.length === 0) return [];
+      const nextLooks = get().looks.map((l) =>
+        l.id === lookId
+          ? { ...l, template: null, nodes: [...l.nodes, ...clones], updatedAt: Date.now() }
+          : l,
+      );
+      get().commitLooks(nextLooks, true);
+      return clones.map((c) => c.id);
+    },
+
+    reorderNode(lookId, nodeId, action) {
+      const look = get().looks.find((l) => l.id === lookId);
+      if (!look) return;
+      const idx = look.nodes.findIndex((n) => n.id === nodeId);
+      if (idx === -1) return;
+
+      const nodes = [...look.nodes];
+      const [item] = nodes.splice(idx, 1);
+      if (action === 'forward') nodes.splice(Math.min(nodes.length, idx + 1), 0, item);
+      else if (action === 'backward') nodes.splice(Math.max(0, idx - 1), 0, item);
+      else if (action === 'front') nodes.push(item);
+      else nodes.unshift(item);
+
+      const nextLooks = get().looks.map((l) =>
+        l.id === lookId ? { ...l, nodes, updatedAt: Date.now() } : l,
+      );
+      get().commitLooks(nextLooks, true);
+    },
+
+    setLookFormat(lookId, format) {
+      const nextLooks = get().looks.map((l) => (l.id === lookId ? switchLookFormat(l, format) : l));
+      get().commitLooks(nextLooks, true);
+    },
+
+    createLook() {
+      const looks = get().looks;
+      const num = looks.length + 1;
+      const newLook: Look = {
+        id: crypto.randomUUID(),
+        order: looks.length,
+        name: `Look ${String(num).padStart(2, '0')}`,
+        format: '4:5',
+        background: 'paper',
+        template: null,
+        anchorId: null,
+        nodes: [],
+        updatedAt: Date.now(),
+      };
+      get().commitLooks([...looks, newLook], true);
+      set({ activeLookId: newLook.id });
+      return newLook;
+    },
+
+    renameLook(lookId, name) {
+      const trimmed = name.trim();
+      if (!trimmed) return;
+      const nextLooks = get().looks.map((l) =>
+        l.id === lookId ? { ...l, name: trimmed, updatedAt: Date.now() } : l,
+      );
+      get().commitLooks(nextLooks, true);
+    },
+
+    duplicateLook(lookId) {
+      const looks = get().looks;
+      const src = looks.find((l) => l.id === lookId);
+      if (!src) return null;
+      const copy: Look = {
+        ...structuredClone(src),
+        id: crypto.randomUUID(),
+        order: looks.length,
+        name: `${src.name} Copy`,
+        nodes: src.nodes.map((n) => ({ ...structuredClone(n), id: crypto.randomUUID() })),
+        updatedAt: Date.now(),
+      };
+      get().commitLooks([...looks, copy], true);
+      set({ activeLookId: copy.id });
+      return copy;
+    },
+
+    reorderLook(lookId, delta) {
+      const looks = [...get().looks].sort((a, b) => a.order - b.order);
+      const idx = looks.findIndex((l) => l.id === lookId);
+      if (idx === -1) return;
+      const targetIdx = idx + delta;
+      if (targetIdx < 0 || targetIdx >= looks.length) return;
+      const [moved] = looks.splice(idx, 1);
+      looks.splice(targetIdx, 0, moved);
+      const reordered = looks.map((l, i) => ({ ...l, order: i }));
+      get().commitLooks(reordered, true);
+    },
+
+    deleteLook(lookId) {
+      const looks = get().looks;
+      if (looks.length <= 1) return;
+      const remaining = looks
+        .filter((l) => l.id !== lookId)
+        .map((l, i) => ({ ...l, order: i }));
+      get().commitLooks(remaining, true);
     },
 
     commitLooks(nextLooks, recordUndo = true) {

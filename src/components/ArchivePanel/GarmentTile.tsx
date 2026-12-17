@@ -43,7 +43,15 @@ export function GarmentTile({
 
   return (
     <article className={styles.tile} data-testid={`garment-tile-${garment.id}`}>
-      <div className={styles.mediaWrap} style={{ aspectRatio: ratio }}>
+      <div
+        className={styles.mediaWrap}
+        style={{ aspectRatio: ratio }}
+        draggable
+        onDragStart={(e) => {
+          e.dataTransfer.setData('application/x-drape-garment', garment.id);
+          e.dataTransfer.effectAllowed = 'copy';
+        }}
+      >
         <button
           type="button"
           className={styles.tileTrigger}
