@@ -8,6 +8,7 @@ import { LookTabs } from './components/LookTabs/LookTabs';
 import { StylistModal } from './components/StylistModal/StylistModal';
 import { TopBar, type AppMode, type AppTheme } from './components/TopBar/TopBar';
 import { Button, Sheet, Toast } from './components/ui';
+import { mergeAiTags } from './lib/aiClient';
 import { DEFAULT_ARCHIVE_FILTERS, type ArchiveFilters } from './lib/archiveFilter';
 import { processUploadBatch, type UploadProgress } from './lib/processUpload';
 import { useStudio } from './store/useStudio';
@@ -24,6 +25,13 @@ function readInitialTheme(): AppTheme {
   return 'paper';
 }
 
+function readAiTaggingEnabled(): boolean {
+  try {
+    return localStorage.getItem('drape-ai-tagging') !== 'false';
+  } catch {
+    return true;
+  }
+}
 interface ToastState {
   message: string;
   actionLabel?: string;
@@ -40,6 +48,7 @@ export function App() {
   const [mobileArchiveOpen, setMobileArchiveOpen] = useState(false);
   const [mobileInspectorOpen, setMobileInspectorOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const [aiTaggingEnabled, setAiTaggingEnabled] = useState<boolean>(readAiTaggingEnabled);
   const [stylistState, setStylistState] = useState<{ open: boolean; anchorId: string | null }>({
     open: false,
     anchorId: null,
@@ -121,10 +130,39 @@ export function App() {
     }, durationMs);
   };
 
+  const handleToggleAiTagging = (enabled: boolean) => {
+    setAiTaggingEnabled(enabled);
+    try {
+      localStorage.setItem('drape-ai-tagging', String(enabled));
+    } catch {
+      // Storage unavailable
+    }
+  };
+
   const handleUploadFiles = (files: File[]) => {
+    if (aiTaggingEnabled) {
+      try {
+        if (!localStorage.getItem('drape-ai-notice-seen')) {
+          localStorage.setItem('drape-ai-notice-seen', '1');
+          showToast({
+            message: 'Photos are sent to Google Gemini for tagging. You can turn this off.',
+          });
+        }
+      } catch {
+        // Storage unavailable
+      }
+    }
+
     void processUploadBatch(files, {
+      aiTaggingEnabled,
       onProgress: setUploadProgress,
       onGarmentReady: upsertGarment,
+      onAiTagsReady: (garmentId, aiTags) => {
+        const latest = useStudio.getState().garments.find((g) => g.id === garmentId);
+        if (latest) {
+          upsertGarment(mergeAiTags(latest, aiTags));
+        }
+      },
       onNotice: (message) => showToast({ message }),
     }).then(() => flush());
   };
@@ -316,6 +354,8 @@ export function App() {
               initialized={initialized}
               filters={filters}
               uploadProgress={uploadProgress}
+              aiTaggingEnabled={aiTaggingEnabled}
+              onToggleAiTagging={handleToggleAiTagging}
               onFiltersChange={setFilters}
               onClearFilters={() => setFilters(DEFAULT_ARCHIVE_FILTERS)}
               onOpenDetail={(g) => setSelectedGarmentId(g.id)}
@@ -419,6 +459,8 @@ export function App() {
             initialized={initialized}
             filters={filters}
             uploadProgress={uploadProgress}
+            aiTaggingEnabled={aiTaggingEnabled}
+            onToggleAiTagging={handleToggleAiTagging}
             onFiltersChange={setFilters}
             onClearFilters={() => setFilters(DEFAULT_ARCHIVE_FILTERS)}
             onOpenDetail={(g) => {

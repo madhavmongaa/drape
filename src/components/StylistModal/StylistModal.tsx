@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Sparkles } from 'lucide-react';
+import { requestAiStyle } from '../../lib/aiClient';
 import { formatINR } from '../../lib/money';
 import { suggestOutfits, type OutfitSuggestion } from '../../lib/stylist';
 import { getImageUrl } from '../../store/imageCache';
@@ -70,11 +71,14 @@ export function StylistModal({
   const [anchorId, setAnchorId] = useState<string>(initialAnchorId ?? '');
   const [brief, setBrief] = useState('');
   const [index, setIndex] = useState(0);
+  const [askingAi, setAskingAi] = useState(false);
+  const [aiOutfit, setAiOutfit] = useState<OutfitSuggestion | null>(null);
 
   useEffect(() => {
     if (open) {
       setAnchorId(initialAnchorId ?? '');
       setIndex(0);
+      setAiOutfit(null);
     }
   }, [open, initialAnchorId]);
 
@@ -83,10 +87,47 @@ export function StylistModal({
     [garments, brief, anchorId],
   );
 
+  useEffect(() => {
+    if (!open || response.outfits.length === 0) {
+      setAskingAi(false);
+      setAiOutfit(null);
+      return;
+    }
+
+    const controller = new AbortController();
+    setAskingAi(true);
+    setAiOutfit(null);
+
+    void requestAiStyle(
+      garments,
+      brief,
+      anchorId || null,
+      response.brief.budget,
+      controller.signal,
+    ).then((res) => {
+      if (controller.signal.aborted) return;
+      setAskingAi(false);
+      if (res) {
+        setAiOutfit(res);
+        setIndex(0);
+      }
+    });
+
+    return () => {
+      controller.abort();
+    };
+  }, [open, brief, anchorId, garments, response.outfits.length, response.brief.budget]);
+
+  const outfits = useMemo(
+    () => (aiOutfit ? [aiOutfit, ...response.outfits] : response.outfits),
+    [aiOutfit, response.outfits],
+  );
+
   const activeOutfit =
-    response.outfits.length > 0
-      ? response.outfits[index % response.outfits.length]
+    outfits.length > 0
+      ? outfits[index % outfits.length]
       : response.cheapestOverBudget;
+  const isAiActive = Boolean(aiOutfit && activeOutfit?.id === aiOutfit.id);
 
   const content = (
     <div className={styles.layout} data-testid="stylist-modal">
@@ -167,7 +208,7 @@ export function StylistModal({
           </p>
 
           <div className={styles.actions}>
-            {response.outfits.length > 0 ? (
+            {outfits.length > 0 ? (
               <Button
                 variant="primary"
                 onClick={() => {
@@ -180,12 +221,20 @@ export function StylistModal({
               </Button>
             ) : null}
 
-            {response.outfits.length > 1 ? (
-              <Button onClick={() => setIndex((i) => (i + 1) % response.outfits.length)}>
-                Try another ({(index % response.outfits.length) + 1}/{response.outfits.length})
+            {outfits.length > 1 ? (
+              <Button onClick={() => setIndex((i) => (i + 1) % outfits.length)}>
+                Try another ({(index % outfits.length) + 1}/{outfits.length})
               </Button>
             ) : null}
           </div>
+
+          <p className={styles.sourceLine} data-testid="stylist-source">
+            {askingAi
+              ? 'Asking Gemini…'
+              : isAiActive
+                ? 'Styled by Gemini'
+                : 'Styled on this device'}
+          </p>
         </div>
       ) : null}
     </div>

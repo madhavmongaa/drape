@@ -17,6 +17,8 @@ interface ArchivePanelProps {
   initialized: boolean;
   filters: ArchiveFilters;
   uploadProgress: UploadProgress | null;
+  aiTaggingEnabled: boolean;
+  onToggleAiTagging: (enabled: boolean) => void;
   onFiltersChange: (next: ArchiveFilters) => void;
   onClearFilters: () => void;
   onOpenDetail: (garment: Garment) => void;
@@ -33,6 +35,8 @@ export function ArchivePanel({
   initialized,
   filters,
   uploadProgress,
+  aiTaggingEnabled,
+  onToggleAiTagging,
   onFiltersChange,
   onClearFilters,
   onOpenDetail,
@@ -247,10 +251,20 @@ export function ArchivePanel({
             Adding {uploadProgress.current} of {uploadProgress.total}…
           </span>
         ) : null}
-        <button type="button" className={styles.addBtn} onClick={triggerPicker}>
-          <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
-          <span>Add garments</span>
-        </button>
+        <div className={styles.footerActions}>
+          <button type="button" className={styles.addBtn} onClick={triggerPicker}>
+            <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
+            <span>Add garments</span>
+          </button>
+          <label className={styles.aiToggle}>
+            <input
+              type="checkbox"
+              checked={aiTaggingEnabled}
+              onChange={(e) => onToggleAiTagging(e.target.checked)}
+            />
+            <span>AI tags</span>
+          </label>
+        </div>
       </div>
 
       {draggingOver ? (

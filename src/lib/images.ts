@@ -61,6 +61,34 @@ export async function extractPaletteFromBlob(blob: Blob): Promise<{ palette: str
   }
 }
 
+export async function resizeForAnalyze(
+  blob: Blob,
+): Promise<{ imageBase64: string; mimeType: 'image/jpeg' }> {
+  const bitmap = await createImageBitmap(blob, { imageOrientation: 'from-image' });
+  try {
+    const { w, h } = scaledDimensions(bitmap.width, bitmap.height, 1024);
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Canvas 2D context unavailable');
+    ctx.drawImage(bitmap, 0, 0, w, h);
+    const jpegBlob = await canvasToBlob(canvas, 'image/jpeg', 0.8);
+    const buf = await jpegBlob.arrayBuffer();
+    const bytes = new Uint8Array(buf);
+    let binary = '';
+    for (let i = 0; i < bytes.length; i++) {
+      binary += String.fromCharCode(bytes[i]);
+    }
+    return {
+      imageBase64: btoa(binary),
+      mimeType: 'image/jpeg',
+    };
+  } finally {
+    bitmap.close();
+  }
+}
+
 export async function processGarmentImage(blob: Blob): Promise<ProcessedImage> {
   const bitmap = await createImageBitmap(blob, { imageOrientation: 'from-image' });
   try {

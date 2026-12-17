@@ -1,5 +1,7 @@
+import type { TagResult } from '../../server/schemas';
 import { putImage } from '../store/db';
 import type { Garment } from '../types';
+import { analyzeGarmentPhoto } from './aiClient';
 import { processGarmentImage } from './images';
 import { guessLocalTags } from './localTags';
 import { isHeicFile, validateUploadFiles } from './upload';
@@ -11,14 +13,16 @@ export interface UploadProgress {
 }
 
 export interface UploadBatchCallbacks {
+  aiTaggingEnabled?: boolean;
   onProgress: (progress: UploadProgress | null) => void;
   onGarmentReady: (garment: Garment) => void;
+  onAiTagsReady?: (garmentId: string, tags: TagResult) => void;
   onNotice: (message: string) => void;
 }
 
 export async function processUploadBatch(
   rawFiles: File[],
-  { onProgress, onGarmentReady, onNotice }: UploadBatchCallbacks,
+  { aiTaggingEnabled = true, onProgress, onGarmentReady, onAiTagsReady, onNotice }: UploadBatchCallbacks,
 ): Promise<void> {
   const { accepted, errors } = validateUploadFiles(rawFiles);
   if (errors.length > 0) {
@@ -64,6 +68,12 @@ export async function processUploadBatch(
       };
 
       onGarmentReady(garment);
+
+      if (aiTaggingEnabled && onAiTagsReady) {
+        void analyzeGarmentPhoto(processed.fullBlob).then((aiTags) => {
+          if (aiTags) onAiTagsReady(garment.id, aiTags);
+        });
+      }
     } catch {
       if (isHeicFile(file)) {
         onNotice("This browser can't open HEIC photos. Convert it to JPG first.");
