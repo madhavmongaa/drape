@@ -66,6 +66,24 @@
   font-variant-numeric: tabular-nums;
 }
 
+.textarea {
+  width: 100%;
+  padding: var(--space-2);
+  border: 1px solid var(--rule);
+  border-radius: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.4;
+  resize: vertical;
+}
+
+.priceRow {
+  display: flex;
+  gap: var(--space-2);
+}
+
 .subGroup {
   display: flex;
   flex-direction: column;

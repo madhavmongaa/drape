@@ -60,6 +60,10 @@ export function App() {
   const duplicateNodes = useStudio((s) => s.duplicateNodes);
   const reorderNode = useStudio((s) => s.reorderNode);
   const setLookFormat = useStudio((s) => s.setLookFormat);
+  const setLookBackground = useStudio((s) => s.setLookBackground);
+  const arrangeLook = useStudio((s) => s.arrangeLook);
+  const addTextSticker = useStudio((s) => s.addTextSticker);
+  const addPaletteStrip = useStudio((s) => s.addPaletteStrip);
   const createLook = useStudio((s) => s.createLook);
   const renameLook = useStudio((s) => s.renameLook);
   const duplicateLook = useStudio((s) => s.duplicateLook);
@@ -320,6 +324,16 @@ export function App() {
                   onSelectIds={setSelectedNodeIds}
                   onToggleSnap={() => setSnapEnabled((v) => !v)}
                   onFormatChange={(fmt) => setLookFormat(activeLook.id, fmt)}
+                  onBackgroundChange={(bg) => setLookBackground(activeLook.id, bg)}
+                  onArrange={(tpl) => arrangeLook(activeLook.id, tpl)}
+                  onAddText={(role) => {
+                    const id = addTextSticker(activeLook.id, role);
+                    if (id) setSelectedNodeIds([id]);
+                  }}
+                  onAddPalette={() => {
+                    const id = addPaletteStrip(activeLook.id);
+                    if (id) setSelectedNodeIds([id]);
+                  }}
                   onUndo={undo}
                   onRedo={redo}
                   onUpdateNode={(nodeId, patch) => updateNode(activeLook.id, nodeId, patch)}

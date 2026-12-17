@@ -1,8 +1,10 @@
 import { create } from 'zustand';
 import { seedStarterWardrobe } from '../data/starter';
+import { arrangeLookWithTemplate, computeLookAutoPrice } from '../lib/arrange';
 import { clampNodeToBoard, switchLookFormat } from '../lib/boardGeometry';
-import { SIZE, type Format } from '../lib/layouts';
-import type { BoardNode, Garment, GarmentNode, Look } from '../types';
+import { SIZE, type Format, type TemplateId, type TextRole } from '../lib/layouts';
+import { formatINR } from '../lib/money';
+import type { BoardNode, Garment, GarmentNode, Look, PaletteNode, TextNode } from '../types';
 import { deleteImage, getAll, getMeta, isStorageBlocked, put, remove } from './db';
 import { releaseImage } from './imageCache';
 
@@ -49,6 +51,10 @@ export interface StudioState {
   duplicateNodes: (lookId: string, nodeIds: string[]) => string[];
   reorderNode: (lookId: string, nodeId: string, action: 'forward' | 'backward' | 'front' | 'back') => void;
   setLookFormat: (lookId: string, format: Format) => void;
+  setLookBackground: (lookId: string, background: Look['background']) => void;
+  arrangeLook: (lookId: string, templateId: TemplateId) => void;
+  addTextSticker: (lookId: string, role: TextRole) => string | null;
+  addPaletteStrip: (lookId: string) => string | null;
   createLook: () => Look;
   renameLook: (lookId: string, name: string) => void;
   duplicateLook: (lookId: string) => Look | null;
@@ -420,6 +426,90 @@ export const useStudio = create<StudioState>((set, get) => {
     setLookFormat(lookId, format) {
       const nextLooks = get().looks.map((l) => (l.id === lookId ? switchLookFormat(l, format) : l));
       get().commitLooks(nextLooks, true);
+    },
+
+    setLookBackground(lookId, background) {
+      const nextLooks = get().looks.map((l) =>
+        l.id === lookId ? { ...l, background, updatedAt: Date.now() } : l,
+      );
+      get().commitLooks(nextLooks, true);
+    },
+
+    arrangeLook(lookId, templateId) {
+      const { looks, garments } = get();
+      const target = looks.find((l) => l.id === lookId);
+      if (!target) return;
+      const arranged = arrangeLookWithTemplate(target, garments, templateId);
+      if (arranged === target) return;
+      const nextLooks = looks.map((l) => (l.id === lookId ? arranged : l));
+      get().commitLooks(nextLooks, true);
+    },
+
+    addTextSticker(lookId, role) {
+      const { looks, garments } = get();
+      const look = looks.find((l) => l.id === lookId);
+      if (!look) return null;
+
+      const board = SIZE[look.format];
+      const { total } = computeLookAutoPrice(look, garments);
+      const defaults: Record<TextRole, { text: string; w: number; h: number; size: number }> = {
+        title: { text: look.name.toUpperCase(), w: 500, h: 110, size: 96 },
+        season: { text: 'WINTER 2026', w: 320, h: 36, size: 22 },
+        note: { text: 'Add a styling note.', w: 500, h: 100, size: 28 },
+        price: { text: formatINR(total), w: 260, h: 42, size: 30 },
+        credit: { text: 'DRAPE STUDIO', w: 300, h: 32, size: 18 },
+      };
+      const cfg = defaults[role];
+      const id = crypto.randomUUID();
+      const node: TextNode = {
+        id,
+        type: 'text',
+        role,
+        text: cfg.text,
+        x: Math.round(board.w / 2),
+        y: Math.round(board.h / 2),
+        w: cfg.w,
+        h: cfg.h,
+        rotation: 0,
+        size: cfg.size,
+        align: 'left',
+        auto: role === 'price',
+      };
+
+      const nextLooks = looks.map((l) =>
+        l.id === lookId
+          ? { ...l, template: null, nodes: [...l.nodes, node], updatedAt: Date.now() }
+          : l,
+      );
+      get().commitLooks(nextLooks, true);
+      return id;
+    },
+
+    addPaletteStrip(lookId) {
+      const looks = get().looks;
+      const look = looks.find((l) => l.id === lookId);
+      if (!look) return null;
+      const existing = look.nodes.find((n) => n.type === 'palette');
+      if (existing) return existing.id;
+
+      const board = SIZE[look.format];
+      const id = crypto.randomUUID();
+      const node: PaletteNode = {
+        id,
+        type: 'palette',
+        x: Math.round(board.w / 2),
+        y: Math.round(board.h - 90),
+        w: 320,
+        h: 48,
+        rotation: 0,
+      };
+      const nextLooks = looks.map((l) =>
+        l.id === lookId
+          ? { ...l, template: null, nodes: [...l.nodes, node], updatedAt: Date.now() }
+          : l,
+      );
+      get().commitLooks(nextLooks, true);
+      return id;
     },
 
     createLook() {

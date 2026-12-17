@@ -1,5 +1,7 @@
 import { ArrowDown, ArrowUp, Copy, Trash2 } from 'lucide-react';
+import { computeLookAutoPrice } from '../../lib/arrange';
 import { formatINR } from '../../lib/money';
+import { getTextNodeProps } from '../../lib/nodeProps';
 import type { BoardNode, Garment, Look } from '../../types';
 import { Button, Field, IconButton } from '../ui';
 import styles from './Inspector.module.css';
@@ -37,10 +39,9 @@ export function Inspector({
   const selectedNodes = look.nodes.filter((n) => selectedIds.includes(n.id));
   const primary = selectedNodes.length === 1 ? selectedNodes[0] : null;
 
-  const lookTotal = look.nodes.reduce((sum, node) => {
-    if (node.type !== 'garment') return sum;
-    return sum + (garmentMap.get(node.garmentId)?.price ?? 0);
-  }, 0);
+  const { total: lookTotal, missingPriceCount } = computeLookAutoPrice(look, garments);
+  const primaryTextProps =
+    primary?.type === 'text' ? getTextNodeProps(primary, look.background, lookTotal) : null;
 
   // Show top-most layer first
   const reversedLayers = [...look.nodes].reverse();
@@ -99,6 +100,53 @@ export function Inspector({
               value={primary.rotation}
               onChange={(e) => onUpdateNode(primary.id, { rotation: Number(e.target.value) || 0 })}
             />
+
+            {primary.type === 'text' ? (
+              <div className={styles.subGroup}>
+                <label className={styles.label} htmlFor="inspector-text-input">
+                  Text ({primary.role})
+                </label>
+                <textarea
+                  id="inspector-text-input"
+                  rows={primary.role === 'note' ? 3 : 2}
+                  className={styles.textarea}
+                  value={primary.role === 'price' && primary.auto ? formatINR(lookTotal) : primary.text}
+                  onChange={(e) =>
+                    onUpdateNode(primary.id, {
+                      text: e.target.value,
+                      auto: primary.role === 'price' ? false : primary.auto,
+                    })
+                  }
+                />
+                {primary.role === 'price' ? (
+                  <div className={styles.priceRow}>
+                    <button
+                      type="button"
+                      aria-pressed={primary.auto}
+                      className={`${styles.segBtn} ${primary.auto ? styles.segBtnActive : ''}`}
+                      onClick={() =>
+                        onUpdateNode(primary.id, {
+                          auto: !primary.auto,
+                          text: !primary.auto ? formatINR(lookTotal) : primary.text,
+                        })
+                      }
+                    >
+                      {primary.auto ? 'Auto total: On' : 'Auto total: Off'}
+                    </button>
+                  </div>
+                ) : null}
+                {primary.role === 'price' && missingPriceCount > 0 ? (
+                  <p className={styles.caption} data-testid="missing-price-notice">
+                    {missingPriceCount} {missingPriceCount === 1 ? 'piece has' : 'pieces have'} no price (excluded).
+                  </p>
+                ) : null}
+                {primaryTextProps?.truncated ? (
+                  <p className={styles.caption} data-testid="truncated-text-notice">
+                    Shortened on board to fit. Full text: {primaryTextProps.fullText}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
 
             {primary.type === 'garment' ? (
               <div className={styles.subGroup}>

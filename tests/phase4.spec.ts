@@ -16,7 +16,7 @@ test.describe('Phase 4: Board canvas', () => {
     await layerBtn.click();
     await expect(page.getByTestId('inspector-selection')).toBeVisible();
 
-    const xInput = page.getByTestId('inspector-selection').getByLabel('X');
+    const xInput = page.getByTestId('inspector-selection').getByLabel('X', { exact: true });
     const rotInput = page.getByTestId('inspector-selection').getByLabel('Rotation (deg)');
     const wInput = page.getByTestId('inspector-selection').getByLabel('Width');
 

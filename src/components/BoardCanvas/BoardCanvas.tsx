@@ -1,20 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Konva from 'konva';
 import { Group, Image as KonvaImage, Layer, Line, Rect, Stage, Text as KonvaText, Transformer } from 'react-konva';
-import { Magnet, Redo2, Undo2 } from 'lucide-react';
+import { computeLookAutoPrice } from '../../lib/arrange';
 import { computeSnap, type SnapGuide } from '../../lib/boardGeometry';
 import { ensureFonts } from '../../lib/exportBoard';
-import { SIZE, type Format } from '../../lib/layouts';
+import { SIZE, type Format, type TemplateId, type TextRole } from '../../lib/layouts';
 import {
   getBoardBackgroundFill,
+  getBoardTextFill,
   getGarmentNodeProps,
   getLookPaletteSwatches,
   getPaletteNodeProps,
+  getTextFontFamily,
   getTextNodeProps,
 } from '../../lib/nodeProps';
 import { loadImageElement } from '../../store/imageCache';
-import type { BoardNode, Garment, Look } from '../../types';
-import { IconButton } from '../ui';
+import type { BoardNode, Garment, Look, TextNode } from '../../types';
+import { BoardToolbar } from './BoardToolbar';
 import styles from './BoardCanvas.module.css';
 
 interface BoardCanvasProps {
@@ -27,6 +29,10 @@ interface BoardCanvasProps {
   onSelectIds: (ids: string[]) => void;
   onToggleSnap: () => void;
   onFormatChange: (format: Format) => void;
+  onBackgroundChange: (bg: Look['background']) => void;
+  onArrange: (templateId: TemplateId) => void;
+  onAddText: (role: TextRole) => void;
+  onAddPalette: () => void;
   onUndo: () => void;
   onRedo: () => void;
   onUpdateNode: (nodeId: string, patch: Partial<BoardNode>) => void;
@@ -45,6 +51,10 @@ export function BoardCanvas({
   onSelectIds,
   onToggleSnap,
   onFormatChange,
+  onBackgroundChange,
+  onArrange,
+  onAddText,
+  onAddPalette,
   onUndo,
   onRedo,
   onUpdateNode,
@@ -60,10 +70,22 @@ export function BoardCanvas({
   const [guides, setGuides] = useState<SnapGuide[]>([]);
   const [shiftDown, setShiftDown] = useState(false);
   const [keepRatio, setKeepRatio] = useState(true);
+  const [editingTextId, setEditingTextId] = useState<string | null>(null);
+  const [draftText, setDraftText] = useState('');
+  const [arrangeTick, setArrangeTick] = useState(0);
+  const prevPositionsRef = useRef<Map<string, { x: number; y: number }>>(new Map());
 
   const boardSize = SIZE[look.format];
   const garmentMap = useMemo(() => new Map(garments.map((g) => [g.id, g])), [garments]);
   const swatches = useMemo(() => getLookPaletteSwatches(look, garments, 5), [look, garments]);
+  const { total: autoPriceTotal } = useMemo(
+    () => computeLookAutoPrice(look, garments),
+    [look, garments],
+  );
+  const pieceCount = useMemo(
+    () => look.nodes.filter((n) => n.type === 'garment').length,
+    [look.nodes],
+  );
 
   useEffect(() => {
     void ensureFonts().then(() => setFontsReady(true));
@@ -163,43 +185,87 @@ export function BoardCanvas({
     }
   };
 
+  // 420 ms staggered (30 ms) glide animation on auto-arrange
+  useEffect(() => {
+    if (arrangeTick === 0) return;
+    const stage = stageRef.current;
+    if (!stage) return;
+    const reduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) return;
+
+    const prevMap = prevPositionsRef.current;
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    look.nodes.forEach((node, idx) => {
+      const prev = prevMap.get(node.id);
+      const konvaNode = stage.findOne(`#${node.id}`);
+      if (!prev || !konvaNode) return;
+      konvaNode.x(prev.x);
+      konvaNode.y(prev.y);
+      const t = setTimeout(() => {
+        konvaNode.to({
+          x: node.x,
+          y: node.y,
+          duration: 0.42,
+          easing: Konva.Easings.EaseOut,
+        });
+      }, idx * 30);
+      timers.push(t);
+    });
+    return () => {
+      timers.forEach((t) => clearTimeout(t));
+    };
+  }, [arrangeTick]);
+
+  const handleTriggerArrange = (templateId: TemplateId) => {
+    const snap = new Map<string, { x: number; y: number }>();
+    for (const n of look.nodes) {
+      snap.set(n.id, { x: n.x, y: n.y });
+    }
+    prevPositionsRef.current = snap;
+    onArrange(templateId);
+    setArrangeTick((t) => t + 1);
+  };
+
+  const editingNode = editingTextId
+    ? look.nodes.find((n): n is TextNode => n.id === editingTextId && n.type === 'text') ?? null
+    : null;
+
+  const commitInlineEdit = () => {
+    if (!editingNode) {
+      setEditingTextId(null);
+      return;
+    }
+    const nextText = draftText.trim();
+    if (nextText && nextText !== editingNode.text) {
+      onUpdateNode(editingNode.id, {
+        text: nextText,
+        auto: editingNode.role === 'price' ? false : editingNode.auto,
+      });
+    }
+    setEditingTextId(null);
+  };
+
   return (
     <div className={styles.wrapper}>
-      <div className={styles.toolbar}>
-        <div className={styles.group} role="group" aria-label="Board format">
-          {(['4:5', '16:9'] as const).map((fmt) => (
-            <button
-              key={fmt}
-              type="button"
-              aria-pressed={look.format === fmt}
-              className={`${styles.toolBtn} ${look.format === fmt ? styles.toolBtnActive : ''}`}
-              onClick={() => onFormatChange(fmt)}
-            >
-              {fmt}
-            </button>
-          ))}
-        </div>
-
-        <div className={styles.group}>
-          <button
-            type="button"
-            aria-pressed={snapEnabled}
-            className={`${styles.toolBtn} ${snapEnabled ? styles.toolBtnActive : ''}`}
-            onClick={onToggleSnap}
-            title="Toggle snap guides"
-          >
-            <Magnet size={14} strokeWidth={1.5} aria-hidden="true" />
-            <span>Snap</span>
-          </button>
-
-          <IconButton label="Undo" disabled={!canUndo} onClick={onUndo}>
-            <Undo2 size={16} strokeWidth={1.5} />
-          </IconButton>
-          <IconButton label="Redo" disabled={!canRedo} onClick={onRedo}>
-            <Redo2 size={16} strokeWidth={1.5} />
-          </IconButton>
-        </div>
-      </div>
+      <BoardToolbar
+        format={look.format}
+        background={look.background}
+        activeTemplate={look.template}
+        pieceCount={pieceCount}
+        snapEnabled={snapEnabled}
+        canUndo={canUndo}
+        canRedo={canRedo}
+        onFormatChange={onFormatChange}
+        onBackgroundChange={onBackgroundChange}
+        onArrange={handleTriggerArrange}
+        onAddText={onAddText}
+        onAddPalette={onAddPalette}
+        onToggleSnap={onToggleSnap}
+        onUndo={onUndo}
+        onRedo={onRedo}
+      />
 
       <div
         ref={viewportRef}
@@ -363,7 +429,7 @@ export function BoardCanvas({
                   }
 
                   if (node.type === 'text') {
-                    const props = getTextNodeProps(node, look.background);
+                    const props = getTextNodeProps(node, look.background, autoPriceTotal);
                     return (
                       <KonvaText
                         key={node.id}
@@ -381,6 +447,11 @@ export function BoardCanvas({
                         align={props.align}
                         fill={props.fill}
                         lineHeight={props.lineHeight}
+                        visible={editingTextId !== node.id}
+                        onDblClick={() => {
+                          setEditingTextId(node.id);
+                          setDraftText(props.fullText);
+                        }}
                         {...commonDragProps}
                       />
                     );
@@ -451,6 +522,37 @@ export function BoardCanvas({
               />
             </Layer>
           </Stage>
+
+          {editingNode ? (
+            <textarea
+              autoFocus
+              aria-label={`Edit ${editingNode.role}`}
+              className={styles.inlineEditor}
+              value={draftText}
+              onChange={(e) => setDraftText(e.target.value)}
+              onBlur={commitInlineEdit}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') {
+                  e.preventDefault();
+                  setEditingTextId(null);
+                } else if (e.key === 'Enter' && (editingNode.role !== 'note' || e.metaKey || e.ctrlKey)) {
+                  e.preventDefault();
+                  commitInlineEdit();
+                }
+              }}
+              style={{
+                left: `${(editingNode.x - editingNode.w / 2) * scale}px`,
+                top: `${(editingNode.y - editingNode.h / 2) * scale}px`,
+                width: `${editingNode.w * scale}px`,
+                height: `${editingNode.h * scale}px`,
+                fontSize: `${Math.max(11, editingNode.size * scale)}px`,
+                fontFamily: getTextFontFamily(editingNode.role),
+                textAlign: editingNode.align,
+                color: getBoardTextFill(look.background),
+                background: getBoardBackgroundFill(look.background),
+              }}
+            />
+          ) : null}
         </div>
       </div>
     </div>

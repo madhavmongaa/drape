@@ -1,5 +1,7 @@
 import { getColorFamily, parseHexRgb } from './colorFamily';
+import { formatINR } from './money';
 import { deltaE, rgbToLab } from './palette';
+import { fitTextToBox } from './textFit';
 import type { Garment, GarmentNode, Look, PaletteNode, TextNode } from '../types';
 
 export interface CropRect {
@@ -79,7 +81,19 @@ export function getBoardBackgroundFill(background: Look['background']): string {
   return background === 'dark' ? '#101113' : '#F5F3EE';
 }
 
-export function getTextNodeProps(node: TextNode, background: Look['background']) {
+export function getTextNodeProps(
+  node: TextNode,
+  background: Look['background'],
+  autoPriceTotal?: number,
+) {
+  const fontFamily = getTextFontFamily(node.role);
+  const lineHeight = node.role === 'title' ? 1.0 : 1.3;
+  const rawText =
+    node.role === 'price' && node.auto && autoPriceTotal !== undefined
+      ? formatINR(autoPriceTotal)
+      : node.text;
+  const fitted = fitTextToBox(rawText, node.size, node.w, node.h, fontFamily, lineHeight);
+
   return {
     id: node.id,
     x: node.x,
@@ -89,12 +103,14 @@ export function getTextNodeProps(node: TextNode, background: Look['background'])
     offsetX: node.w / 2,
     offsetY: node.h / 2,
     rotation: node.rotation,
-    text: node.text,
-    fontSize: node.size,
-    fontFamily: getTextFontFamily(node.role),
+    text: fitted.text,
+    fullText: rawText,
+    truncated: fitted.truncated,
+    fontSize: fitted.fontSize,
+    fontFamily,
     align: node.align,
     fill: getBoardTextFill(background),
-    lineHeight: node.role === 'title' ? 1.0 : 1.3,
+    lineHeight,
   };
 }
 
