@@ -1,0 +1,14 @@
+# DRAPE agent rules
+- DRAPE_PLAN.md is the source of truth. Read Part B before coding. Build only the phase you are given.
+- Reuse Part C code. If you must change it, say what changed and why.
+- Stack: React 19, TypeScript strict, Vite, Konva, zustand, idb, zod, plain CSS Modules. Ask before adding a package.
+- Use only colours from tokens.css. No hex codes in components, except data colours from garments.
+- No shadows, gradients, rounded cards, emoji or accent colour.
+- Prices always use JetBrains Mono and formatINR().
+- Board coordinates are export pixels, and x/y is the node centre.
+- Photos stay in IndexedDB as Blobs, never in zustand or localStorage.
+- Browser code never imports from server/, except server/schemas.ts. Never log or expose GEMINI_API_KEY.
+- Every feature must work with no API key, and keep working if the internet drops while the app is open.
+- No `any`, no @ts-ignore, no empty catch blocks, no TODO left behind.
+- Never weaken or delete a test to make it pass.
+- Before saying "done": run `npm run check`, open the app in a browser, and look at it.

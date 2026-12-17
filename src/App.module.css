@@ -1,0 +1,96 @@
+.shell {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+.studio {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 320px 1fr 280px;
+}
+
+.archive {
+  border-right: 1px solid var(--rule);
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.boardArea {
+  background: var(--bg-sunk);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-6);
+  min-width: 0;
+}
+
+.boardPlaceholder {
+  width: min(360px, 100%);
+  aspect-ratio: 4 / 5;
+  background: var(--bg);
+  border: 1px solid var(--rule);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-5);
+  text-align: center;
+}
+
+.inspector {
+  border-left: 1px solid var(--rule);
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.lookbook {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-sunk);
+  padding: var(--space-6);
+}
+
+.sectionTitle {
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 400;
+  line-height: 1.15;
+}
+
+.caption {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--ink-2);
+}
+
+@media (max-width: 1023px) {
+  .studio {
+    grid-template-columns: 280px 1fr;
+  }
+  .inspector {
+    display: none;
+  }
+}
+
+@media (max-width: 767px) {
+  .studio {
+    grid-template-columns: 1fr;
+  }
+  .archive {
+    display: none;
+  }
+  .boardArea {
+    padding: var(--space-4);
+  }
+}
