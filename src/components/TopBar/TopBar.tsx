@@ -10,6 +10,8 @@ interface TopBarProps {
   onModeChange: (mode: AppMode) => void;
   theme: AppTheme;
   onToggleTheme: () => void;
+  canShare?: boolean;
+  onShare?: () => void;
   canExport?: boolean;
   onExport?: () => void;
 }
@@ -24,6 +26,8 @@ export function TopBar({
   onModeChange,
   theme,
   onToggleTheme,
+  canShare = false,
+  onShare,
   canExport = false,
   onExport,
 }: TopBarProps) {
@@ -44,7 +48,13 @@ export function TopBar({
           {isDarkroom ? <Sun size={18} strokeWidth={1.5} /> : <Moon size={18} strokeWidth={1.5} />}
         </IconButton>
 
-        <Button variant="ghost" disabled aria-label="Share lookbook" title="Share (available once looks exist)">
+        <Button
+          variant="ghost"
+          disabled={!canShare}
+          onClick={onShare}
+          aria-label="Share lookbook"
+          title={canShare ? 'Share lookbook & files' : 'Share (available once looks exist)'}
+        >
           <Share2 size={16} strokeWidth={1.5} />
           <span className={styles.themeLabel}>Share</span>
         </Button>

@@ -4,16 +4,31 @@ import { BoardCanvas } from './components/BoardCanvas/BoardCanvas';
 import { ExportSheet } from './components/ExportSheet/ExportSheet';
 import { GarmentDetail } from './components/GarmentDetail/GarmentDetail';
 import { Inspector } from './components/Inspector/Inspector';
+import { LookbookViewer } from './components/LookbookViewer/LookbookViewer';
 import { LookTabs } from './components/LookTabs/LookTabs';
+import { ShareDialog } from './components/ShareDialog/ShareDialog';
 import { StylistModal } from './components/StylistModal/StylistModal';
 import { TopBar, type AppMode, type AppTheme } from './components/TopBar/TopBar';
 import { Button, Sheet, Toast } from './components/ui';
 import { mergeAiTags } from './lib/aiClient';
 import { DEFAULT_ARCHIVE_FILTERS, type ArchiveFilters } from './lib/archiveFilter';
 import { processUploadBatch, type UploadProgress } from './lib/processUpload';
+import { parseShareHash } from './lib/shareLink';
 import { useStudio } from './store/useStudio';
-import type { Garment } from './types';
+import type { Garment, Look } from './types';
 import styles from './App.module.css';
+
+function readInitialMode(): AppMode {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('view') === 'lookbook' || window.location.hash.startsWith('#s=')) {
+      return 'lookbook';
+    }
+  } catch {
+    // Ignore URL errors
+  }
+  return 'studio';
+}
 
 function readInitialTheme(): AppTheme {
   try {
@@ -39,7 +54,7 @@ interface ToastState {
 }
 
 export function App() {
-  const [mode, setMode] = useState<AppMode>('studio');
+  const [mode, setMode] = useState<AppMode>(readInitialMode);
   const [theme, setTheme] = useState<AppTheme>(readInitialTheme);
   const [filters, setFilters] = useState<ArchiveFilters>(DEFAULT_ARCHIVE_FILTERS);
   const [selectedGarmentId, setSelectedGarmentId] = useState<string | null>(null);
@@ -48,6 +63,12 @@ export function App() {
   const [mobileArchiveOpen, setMobileArchiveOpen] = useState(false);
   const [mobileInspectorOpen, setMobileInspectorOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [sharedData, setSharedData] = useState<{
+    looks: Look[];
+    garments: Garment[];
+  } | null>(null);
+  const [shareError, setShareError] = useState<string | null>(null);
   const [aiTaggingEnabled, setAiTaggingEnabled] = useState<boolean>(readAiTaggingEnabled);
   const [stylistState, setStylistState] = useState<{ open: boolean; anchorId: string | null }>({
     open: false,
@@ -81,6 +102,7 @@ export function App() {
   const addTextSticker = useStudio((s) => s.addTextSticker);
   const addPaletteStrip = useStudio((s) => s.addPaletteStrip);
   const placeOutfitOnBoard = useStudio((s) => s.placeOutfitOnBoard);
+  const importArchiveAndLooks = useStudio((s) => s.importArchiveAndLooks);
   const createLook = useStudio((s) => s.createLook);
   const renameLook = useStudio((s) => s.renameLook);
   const duplicateLook = useStudio((s) => s.duplicateLook);
@@ -93,6 +115,48 @@ export function App() {
   useEffect(() => {
     void init();
   }, [init]);
+
+  // Decode read-only shared link (#s=...) once starter garments are initialized and on hashchange
+  useEffect(() => {
+    if (!initialized) return;
+    const starterGarments = garments.filter((g) => g.id.startsWith('starter-'));
+
+    const loadFromHash = () => {
+      if (!window.location.hash.startsWith('#s=')) return;
+      setMode('lookbook');
+      void parseShareHash(window.location.hash, starterGarments).then((res) => {
+        if ('error' in res) {
+          setShareError(res.error);
+          setSharedData(null);
+        } else {
+          setShareError(null);
+          setSharedData(res);
+        }
+      });
+    };
+
+    loadFromHash();
+    window.addEventListener('hashchange', loadFromHash);
+    return () => window.removeEventListener('hashchange', loadFromHash);
+  }, [initialized, garments]);
+
+  const handleModeChange = (nextMode: AppMode) => {
+    setMode(nextMode);
+    try {
+      const url = new URL(window.location.href);
+      if (nextMode === 'lookbook') {
+        url.searchParams.set('view', 'lookbook');
+      } else {
+        url.searchParams.delete('view');
+        url.hash = '';
+        setSharedData(null);
+        setShareError(null);
+      }
+      window.history.replaceState(null, '', url.toString());
+    } catch {
+      // Ignore history errors
+    }
+  };
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -333,10 +397,12 @@ export function App() {
     <div className={styles.shell}>
       <TopBar
         mode={mode}
-        onModeChange={setMode}
+        onModeChange={handleModeChange}
         theme={theme}
         onToggleTheme={toggleTheme}
-        canExport={Boolean(activeLook)}
+        canShare={initialized && !sharedData}
+        onShare={() => setShareOpen(true)}
+        canExport={Boolean(activeLook) && !sharedData}
         onExport={() => setExportOpen(true)}
       />
 
@@ -440,12 +506,29 @@ export function App() {
           </aside>
         </main>
       ) : (
-        <main className={styles.lookbook} aria-label="Lookbook">
-          <div className={styles.boardPlaceholder}>
-            <h1 className={styles.sectionTitle}>Lookbook</h1>
-            <p className={styles.caption}>Presentation slideshow lands in Phase 9.</p>
-          </div>
-        </main>
+        <LookbookViewer
+          looks={sharedData ? sharedData.looks : looks}
+          garments={sharedData ? sharedData.garments : garments}
+          isShared={Boolean(sharedData)}
+          shareError={shareError}
+          onBackToStudio={() => handleModeChange('studio')}
+          onCopyToStudio={
+            sharedData
+              ? () => {
+                  const newGarments = sharedData.garments.filter((g) => !g.id.startsWith('starter-'));
+                  const newLooks = sharedData.looks.map((l, idx) => ({
+                    ...structuredClone(l),
+                    id: crypto.randomUUID(),
+                    order: looks.length + idx,
+                  }));
+                  importArchiveAndLooks(newGarments, newLooks);
+                  handleModeChange('studio');
+                  showToast({ message: 'Copied shared lookbook to your Studio.' });
+                }
+              : undefined
+          }
+          onNotice={(message) => showToast({ message })}
+        />
       )}
 
       <Sheet
@@ -518,6 +601,15 @@ export function App() {
             colorFamily: family,
           }))
         }
+      />
+
+      <ShareDialog
+        open={shareOpen}
+        onClose={() => setShareOpen(false)}
+        garments={garments}
+        looks={looks}
+        onImport={importArchiveAndLooks}
+        onNotice={(message) => showToast({ message })}
       />
 
       <ExportSheet

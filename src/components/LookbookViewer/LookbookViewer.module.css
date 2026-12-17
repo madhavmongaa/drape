@@ -1,0 +1,238 @@
+.viewer {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--ink);
+  overflow-y: auto;
+}
+
+.sharedBanner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-5);
+  background: var(--bg-sunk);
+  border-bottom: 1px solid var(--rule);
+  font-size: 13px;
+}
+
+.split {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1fr 380px;
+}
+
+.stageArea {
+  background: var(--bg-sunk);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-5);
+  min-width: 0;
+  min-height: 0;
+}
+
+.boardBox {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.boardImg {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  border: 1px solid var(--rule);
+  display: block;
+}
+
+.loadingBoard {
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.navBar {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: var(--space-3);
+}
+
+.navControls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.counter {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  min-width: 48px;
+  text-align: center;
+}
+
+.details {
+  border-left: 1px solid var(--rule);
+  padding: var(--space-6) var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  overflow-y: auto;
+}
+
+.detailsHeader {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.lookTitle {
+  font-family: var(--font-display);
+  font-size: 56px;
+  font-weight: 400;
+  line-height: 1;
+}
+
+.season {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.note {
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--ink);
+}
+
+.garmentList {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--rule);
+}
+
+.garmentRow,
+.totalRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--rule);
+  font-size: 14px;
+}
+
+.totalRow {
+  font-weight: 500;
+}
+
+.garmentName {
+  min-width: 0;
+}
+
+.garmentPrice {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.paletteSection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.paletteLabel {
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.paletteStrip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.swatchBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--rule);
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.swatchBtn:hover {
+  border-color: var(--ink);
+}
+
+.swatchBlock {
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--rule);
+}
+
+.swatchHex {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.emptyWrap {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-sunk);
+  padding: var(--space-6);
+}
+
+.emptyCard {
+  max-width: 420px;
+  padding: var(--space-6);
+  background: var(--bg);
+  border: 1px solid var(--rule);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.emptyTitle {
+  font-family: var(--font-display);
+  font-size: 32px;
+  font-weight: 400;
+  line-height: 1.1;
+}
+
+.emptyBody {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
+@media (max-width: 900px) {
+  .split {
+    grid-template-columns: 1fr;
+  }
+  .details {
+    border-left: none;
+    border-top: 1px solid var(--rule);
+    padding: var(--space-5) var(--space-4);
+  }
+  .lookTitle {
+    font-size: 40px;
+  }
+}

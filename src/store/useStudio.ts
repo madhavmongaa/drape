@@ -61,6 +61,7 @@ export interface StudioState {
     reason: string;
     anchorId: string | null;
   }) => Look;
+  importArchiveAndLooks: (garments: Garment[], looks: Look[]) => void;
   createLook: () => Look;
   renameLook: (lookId: string, name: string) => void;
   duplicateLook: (lookId: string) => Look | null;
@@ -574,6 +575,24 @@ export const useStudio = create<StudioState>((set, get) => {
       get().commitLooks(nextLooks, true);
       set({ activeLookId: finalLook.id });
       return finalLook;
+    },
+
+    importArchiveAndLooks(incomingGarments, incomingLooks) {
+      const { garments, looks } = get();
+      for (const g of incomingGarments) {
+        deletedGarmentIds.delete(g.id);
+        dirtyGarments.add(g.id);
+      }
+      for (const l of incomingLooks) {
+        deletedLookIds.delete(l.id);
+        dirtyLooks.add(l.id);
+      }
+      set({
+        garments: [...garments, ...incomingGarments],
+        looks: [...looks, ...incomingLooks],
+        activeLookId: incomingLooks[0]?.id ?? get().activeLookId,
+      });
+      void persistPending(get);
     },
 
     createLook() {

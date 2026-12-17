@@ -77,7 +77,45 @@ export function drawLookToLayer(
     if (node.type === 'garment') {
       const g = garmentMap.get(node.garmentId);
       const img = g ? images.get(g.imageId) : undefined;
-      if (!g || !img) continue;
+      if (!g) continue;
+
+      if (!img && g.imageId.startsWith('shared-placeholder-')) {
+        const fill = g.palette[0] || '#EAE6DD';
+        const group = new Konva.Group({
+          x: node.x,
+          y: node.y,
+          width: node.w,
+          height: node.h,
+          offsetX: node.w / 2,
+          offsetY: node.h / 2,
+          rotation: node.rotation,
+        });
+        group.add(
+          new Konva.Rect({
+            x: 0,
+            y: 0,
+            width: node.w,
+            height: node.h,
+            fill,
+          }),
+        );
+        group.add(
+          new Konva.Text({
+            x: 16,
+            y: Math.max(16, node.h / 2 - 14),
+            width: Math.max(40, node.w - 32),
+            text: g.name,
+            fontSize: 22,
+            fontFamily: '"Inter Variable", system-ui, sans-serif',
+            align: 'center',
+            fill: '#F5F3EE',
+          }),
+        );
+        layer.add(group);
+        continue;
+      }
+
+      if (!img) continue;
 
       const props = getGarmentNodeProps(
         node,
@@ -187,6 +225,7 @@ export async function loadLookImages(
       }
       continue;
     }
+    if (g.imageId.startsWith('shared-placeholder-')) continue;
     if (images.has(g.imageId)) continue;
     const el = await loadImageElement(g.imageId);
     if (el) {
