@@ -153,6 +153,56 @@
   color: var(--ink-2);
 }
 
+.cleanupHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sliderRow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.slider {
+  width: 100%;
+  accent-color: var(--ink);
+}
+
+.warningText {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--danger);
+}
+
+.beforeAfter {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+}
+
+.previewPane {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  background: var(--bg-sunk);
+  padding: var(--space-2);
+  border: 1px solid var(--rule);
+}
+
+.previewLabel {
+  font-size: 11px;
+  color: var(--ink-2);
+}
+
+.previewImg {
+  width: 100%;
+  height: 110px;
+  object-fit: contain;
+  display: block;
+}
+
 @media (max-width: 767px) {
   .twoCol {
     grid-template-columns: 1fr;

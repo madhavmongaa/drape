@@ -1,5 +1,5 @@
-import { useMemo } from 'react';
-import { Search, X } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
+import { Plus, Search, X } from 'lucide-react';
 import { CATEGORIES, SILHOUETTES } from '../../../server/schemas';
 import {
   filterGarments,
@@ -7,6 +7,7 @@ import {
   hasActiveFilters,
   type ArchiveFilters,
 } from '../../lib/archiveFilter';
+import type { UploadProgress } from '../../lib/processUpload';
 import type { Category, Garment, Silhouette } from '../../types';
 import { GarmentTile } from './GarmentTile';
 import styles from './ArchivePanel.module.css';
@@ -15,11 +16,13 @@ interface ArchivePanelProps {
   garments: Garment[];
   initialized: boolean;
   filters: ArchiveFilters;
+  uploadProgress: UploadProgress | null;
   onFiltersChange: (next: ArchiveFilters) => void;
   onClearFilters: () => void;
   onOpenDetail: (garment: Garment) => void;
   onAddToBoard: (garment: Garment) => void;
   onStylePiece: (garment: Garment) => void;
+  onUploadFiles: (files: File[]) => void;
   hideHeading?: boolean;
 }
 
@@ -29,13 +32,18 @@ export function ArchivePanel({
   garments,
   initialized,
   filters,
+  uploadProgress,
   onFiltersChange,
   onClearFilters,
   onOpenDetail,
   onAddToBoard,
   onStylePiece,
+  onUploadFiles,
   hideHeading = false,
 }: ArchivePanelProps) {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [draggingOver, setDraggingOver] = useState(false);
+  const dragDepthRef = useRef(0);
   const availableColors = useMemo(() => getAvailableColorFamilies(garments), [garments]);
   const filtered = useMemo(() => filterGarments(garments, filters), [garments, filters]);
   const active = hasActiveFilters(filters);
@@ -46,8 +54,47 @@ export function ArchivePanel({
       ? `${filtered.length} of ${garments.length} garments`
       : `${garments.length} ${garments.length === 1 ? 'garment' : 'garments'}`;
 
+  const triggerPicker = () => fileInputRef.current?.click();
+
   return (
-    <div className={styles.panel}>
+    <div
+      className={`${styles.panel} ${draggingOver ? styles.panelDragOver : ''}`}
+      onDragEnter={(e) => {
+        if (!e.dataTransfer.types.includes('Files')) return;
+        e.preventDefault();
+        dragDepthRef.current += 1;
+        setDraggingOver(true);
+      }}
+      onDragOver={(e) => {
+        if (!e.dataTransfer.types.includes('Files')) return;
+        e.preventDefault();
+      }}
+      onDragLeave={() => {
+        if (dragDepthRef.current > 0) dragDepthRef.current -= 1;
+        if (dragDepthRef.current === 0) setDraggingOver(false);
+      }}
+      onDrop={(e) => {
+        e.preventDefault();
+        dragDepthRef.current = 0;
+        setDraggingOver(false);
+        const files = Array.from(e.dataTransfer.files);
+        if (files.length > 0) onUploadFiles(files);
+      }}
+    >
+      <input
+        ref={fileInputRef}
+        type="file"
+        multiple
+        accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif"
+        className={styles.hiddenInput}
+        aria-label="Upload garment photos"
+        data-testid="upload-file-input"
+        onChange={(e) => {
+          const files = Array.from(e.target.files ?? []);
+          e.target.value = '';
+          if (files.length > 0) onUploadFiles(files);
+        }}
+      />
       <div className={styles.controls}>
         {!hideHeading ? (
           <div className={styles.headerRow}>
@@ -163,8 +210,11 @@ export function ArchivePanel({
           <div className={styles.emptyState} data-testid="archive-empty-wardrobe">
             <p className={styles.emptyTitle}>No garments in the archive.</p>
             <p className={styles.emptyBody}>
-              Deleted pieces can be restored with Undo, or upload new photos in Phase 3.
+              Drop garment photos here or add them from your device.
             </p>
+            <button type="button" className={styles.emptyClearBtn} onClick={triggerPicker}>
+              Add garments
+            </button>
           </div>
         ) : filtered.length === 0 ? (
           <div className={styles.emptyState} data-testid="archive-empty-results">
@@ -190,6 +240,24 @@ export function ArchivePanel({
           </div>
         )}
       </div>
+
+      <div className={styles.footerBar}>
+        {uploadProgress ? (
+          <span className={styles.uploadStatus} role="status" aria-live="polite">
+            Adding {uploadProgress.current} of {uploadProgress.total}…
+          </span>
+        ) : null}
+        <button type="button" className={styles.addBtn} onClick={triggerPicker}>
+          <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
+          <span>Add garments</span>
+        </button>
+      </div>
+
+      {draggingOver ? (
+        <div className={styles.dropOverlay} aria-hidden="true">
+          <span>Drop photos to add to Archive</span>
+        </div>
+      ) : null}
     </div>
   );
 }

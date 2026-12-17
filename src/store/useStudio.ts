@@ -102,6 +102,9 @@ export const useStudio = create<StudioState>((set, get) => {
         void persistPending(get);
       }
     });
+    window.addEventListener('pagehide', () => {
+      void persistPending(get);
+    });
   }
 
   return {

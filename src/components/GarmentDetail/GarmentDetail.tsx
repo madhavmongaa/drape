@@ -5,6 +5,7 @@ import { formatINR } from '../../lib/money';
 import { getImageUrl } from '../../store/imageCache';
 import type { Category, Garment, Occasion, Silhouette } from '../../types';
 import { Button, Dialog, Field, Select, Sheet } from '../ui';
+import { CleanupSection } from './CleanupSection';
 import styles from './GarmentDetail.module.css';
 
 interface GarmentDetailProps {
@@ -114,6 +115,8 @@ export function GarmentDetail({
         </Button>
         <Button onClick={() => onStylePiece(garment)}>Style this piece</Button>
       </div>
+
+      <CleanupSection garment={garment} onUpdate={onUpdate} />
 
       {garment.palette.length > 0 ? (
         <div className={styles.section}>
@@ -261,12 +264,12 @@ export function GarmentDetail({
       </div>
 
       <div className={styles.footerRow}>
-        <span className={styles.sourceText}>
+        <span className={styles.sourceText} data-testid="garment-tag-source">
           {garment.tagSource === 'starter'
             ? 'Starter archive'
             : garment.tagSource === 'gemini'
               ? 'Tagged by Gemini'
-              : 'Tagged on this device'}
+              : 'Tagged on this device · Check tags'}
         </span>
         <Button
           variant="danger"

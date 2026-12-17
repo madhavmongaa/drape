@@ -5,6 +5,7 @@ import { TopBar, type AppMode, type AppTheme } from './components/TopBar/TopBar'
 import { Button, Sheet, Toast } from './components/ui';
 import { DEFAULT_ARCHIVE_FILTERS, type ArchiveFilters } from './lib/archiveFilter';
 import { formatINR } from './lib/money';
+import { processUploadBatch, type UploadProgress } from './lib/processUpload';
 import { useStudio } from './store/useStudio';
 import type { Garment } from './types';
 import styles from './App.module.css';
@@ -31,6 +32,7 @@ export function App() {
   const [filters, setFilters] = useState<ArchiveFilters>(DEFAULT_ARCHIVE_FILTERS);
   const [selectedGarmentId, setSelectedGarmentId] = useState<string | null>(null);
   const [mobileArchiveOpen, setMobileArchiveOpen] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<UploadProgress | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -41,6 +43,7 @@ export function App() {
   const looks = useStudio((s) => s.looks);
   const activeLookId = useStudio((s) => s.activeLookId);
   const upsertGarment = useStudio((s) => s.upsertGarment);
+  const flush = useStudio((s) => s.flush);
   const deleteGarmentWithUndo = useStudio((s) => s.deleteGarmentWithUndo);
   const restoreDeletedGarment = useStudio((s) => s.restoreDeletedGarment);
   const addGarmentToActiveLook = useStudio((s) => s.addGarmentToActiveLook);
@@ -73,6 +76,39 @@ export function App() {
       toastTimerRef.current = null;
     }, durationMs);
   };
+
+  const handleUploadFiles = (files: File[]) => {
+    void processUploadBatch(files, {
+      onProgress: setUploadProgress,
+      onGarmentReady: upsertGarment,
+      onNotice: (message) => showToast({ message }),
+    }).then(() => flush());
+  };
+
+  useEffect(() => {
+    if (mode !== 'studio') return;
+    const onPaste = (e: ClipboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      const files: File[] = [];
+      if (e.clipboardData?.files.length) {
+        files.push(...Array.from(e.clipboardData.files));
+      } else if (e.clipboardData?.items.length) {
+        for (const item of Array.from(e.clipboardData.items)) {
+          if (item.kind === 'file') {
+            const f = item.getAsFile();
+            if (f) files.push(f);
+          }
+        }
+      }
+      if (files.length > 0) {
+        e.preventDefault();
+        handleUploadFiles(files);
+      }
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  }, [mode]);
 
   const toggleTheme = () => setTheme((prev) => (prev === 'paper' ? 'darkroom' : 'paper'));
 
@@ -145,11 +181,13 @@ export function App() {
               garments={garments}
               initialized={initialized}
               filters={filters}
+              uploadProgress={uploadProgress}
               onFiltersChange={setFilters}
               onClearFilters={() => setFilters(DEFAULT_ARCHIVE_FILTERS)}
               onOpenDetail={(g) => setSelectedGarmentId(g.id)}
               onAddToBoard={handleAddToBoard}
               onStylePiece={handleStylePiece}
+              onUploadFiles={handleUploadFiles}
             />
           </aside>
 
@@ -196,6 +234,7 @@ export function App() {
             garments={garments}
             initialized={initialized}
             filters={filters}
+            uploadProgress={uploadProgress}
             onFiltersChange={setFilters}
             onClearFilters={() => setFilters(DEFAULT_ARCHIVE_FILTERS)}
             onOpenDetail={(g) => {
@@ -204,6 +243,7 @@ export function App() {
             }}
             onAddToBoard={handleAddToBoard}
             onStylePiece={handleStylePiece}
+            onUploadFiles={handleUploadFiles}
             hideHeading
           />
         </div>
