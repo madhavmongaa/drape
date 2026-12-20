@@ -406,7 +406,49 @@ export async function seedStarterWardrobe(): Promise<{ garments: Garment[]; look
   const demoLook = buildDemoLook(garments);
   await put('looks', demoLook);
   await setMeta('seededStarter', true);
-  await setMeta('schemaVersion', 1);
+  await setMeta('schemaVersion', 2);
 
   return { garments, looks: [demoLook] };
+}
+
+export async function upgradeStarterPhotos(existingGarments: Garment[]): Promise<Garment[]> {
+  const version = (await getMeta<number>('schemaVersion')) ?? 1;
+  if (version >= 2) return existingGarments;
+
+  const specMap = new Map(STARTER_SPECS.map((s) => [s.id, s]));
+  const updated: Garment[] = [];
+
+  for (const g of existingGarments) {
+    const spec = specMap.get(g.id);
+    if (!spec) {
+      updated.push(g);
+      continue;
+    }
+
+    try {
+      const res = await fetch(`/starter/${spec.file}`);
+      const contentType = res.headers.get('content-type') ?? '';
+      if (res.ok && contentType.startsWith('image/')) {
+        const rawBlob = await res.blob();
+        const processed = await processGarmentImage(rawBlob);
+        await putImage(g.imageId, processed.fullBlob);
+        await putImage(g.thumbId, processed.thumbBlob);
+        const next: Garment = {
+          ...g,
+          imageW: processed.width,
+          imageH: processed.height,
+          palette: processed.palette.length > 0 ? processed.palette : g.palette,
+        };
+        await put('garments', next);
+        updated.push(next);
+        continue;
+      }
+    } catch {
+      // Keep existing garment if offline
+    }
+    updated.push(g);
+  }
+
+  await setMeta('schemaVersion', 2);
+  return updated;
 }

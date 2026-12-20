@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { seedStarterWardrobe } from '../data/starter';
+import { seedStarterWardrobe, upgradeStarterPhotos } from '../data/starter';
 import { arrangeLookWithTemplate, computeLookAutoPrice } from '../lib/arrange';
 import { clampNodeToBoard, switchLookFormat } from '../lib/boardGeometry';
 import { SIZE, type Format, type TemplateId, type TextRole } from '../lib/layouts';
@@ -151,6 +151,8 @@ export const useStudio = create<StudioState>((set, get) => {
         const res = await seedStarterWardrobe();
         garments = res.garments;
         looks = res.looks;
+      } else if (seeded && garments.length > 0) {
+        garments = await upgradeStarterPhotos(garments);
       }
 
       garments.sort((a, b) => a.createdAt - b.createdAt);
