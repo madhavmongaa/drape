@@ -40,6 +40,7 @@ export interface StudioState {
   storageBlocked: boolean;
 
   init: () => Promise<void>;
+  loadSampleWardrobe: () => Promise<void>;
   setActiveLookId: (id: string) => void;
   upsertGarment: (garment: Garment) => void;
   deleteGarment: (id: string) => void;
@@ -147,11 +148,7 @@ export const useStudio = create<StudioState>((set, get) => {
       let garments = await getAll('garments');
       let looks = await getAll('looks');
 
-      if (!seeded && garments.length === 0 && looks.length === 0) {
-        const res = await seedStarterWardrobe();
-        garments = res.garments;
-        looks = res.looks;
-      } else if (seeded && garments.length > 0) {
+      if (seeded && garments.length > 0) {
         const schemaVer = (await getMeta<number>('schemaVersion')) ?? 1;
         garments = await upgradeStarterPhotos(garments);
         if (schemaVer < 3) {
@@ -176,6 +173,18 @@ export const useStudio = create<StudioState>((set, get) => {
         activeLookId: looks[0]?.id ?? null,
         initialized: true,
         storageBlocked: isStorageBlocked(),
+      });
+    },
+
+    async loadSampleWardrobe() {
+      const res = await seedStarterWardrobe();
+      if (res.garments.length === 0) return;
+      const garments = [...res.garments].sort((a, b) => a.createdAt - b.createdAt);
+      const looks = [...res.looks].sort((a, b) => a.order - b.order);
+      set({
+        garments,
+        looks,
+        activeLookId: looks[0]?.id ?? null,
       });
     },
 
@@ -307,8 +316,22 @@ export const useStudio = create<StudioState>((set, get) => {
       const garment = garments.find((g) => g.id === garmentId);
       if (!garment) return null;
 
-      const targetLook = looks.find((l) => l.id === activeLookId) ?? looks[0];
-      if (!targetLook) return null;
+      let targetLook = looks.find((l) => l.id === activeLookId) ?? looks[0];
+      let nextLooksBase = looks;
+      if (!targetLook) {
+        targetLook = {
+          id: crypto.randomUUID(),
+          order: 0,
+          name: 'Look 01',
+          format: '4:5',
+          background: 'paper',
+          template: null,
+          anchorId: null,
+          nodes: [],
+          updatedAt: Date.now(),
+        };
+        nextLooksBase = [targetLook];
+      }
 
       const board = SIZE[targetLook.format];
       const h = Math.round(board.h * 0.4);
@@ -348,8 +371,9 @@ export const useStudio = create<StudioState>((set, get) => {
         updatedAt: Date.now(),
       };
 
-      const nextLooks = looks.map((l) => (l.id === targetLook.id ? updatedLook : l));
+      const nextLooks = nextLooksBase.map((l) => (l.id === targetLook.id ? updatedLook : l));
       get().commitLooks(nextLooks, true);
+      if (!activeLookId) set({ activeLookId: targetLook.id });
       return updatedLook;
     },
 

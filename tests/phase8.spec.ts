@@ -27,6 +27,8 @@ test.describe('Phase 8: Gemini API integration & fallback', () => {
     });
 
     await page.goto('/');
+    await page.getByRole('button', { name: /load 12 sample pieces/i }).click();
+    await page.getByRole('tab', { name: 'Studio' }).click();
     await page.getByRole('button', { name: 'Style', exact: true }).click();
     const modal = page.getByTestId('stylist-modal');
     await modal.getByRole('button', { name: /Rainy evening gallery opening/i }).click();

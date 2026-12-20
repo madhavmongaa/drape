@@ -9,6 +9,8 @@ test.describe('Phase 4: Board canvas', () => {
     page.on('pageerror', (err) => errors.push(err.message));
 
     await page.goto('/');
+    await page.getByRole('button', { name: /load 12 sample pieces/i }).click();
+    await page.getByRole('tab', { name: 'Studio' }).click();
     await expect(page.getByTestId('board-stage-frame').locator('canvas')).toBeVisible();
 
     // Select first layer in Inspector

@@ -38,6 +38,8 @@ test.describe('Phase 3: Upload and photo cleanup', () => {
     page.on('pageerror', (err) => errors.push(err.message));
 
     await page.goto('/');
+    await page.getByRole('button', { name: /load 12 sample pieces/i }).click();
+    await page.getByRole('tab', { name: 'Studio' }).click();
     await expect(page.getByTestId('archive-count')).toHaveText('12 garments');
 
     const { jacket, whiteOnWhite } = await makeTestFiles(page);

@@ -18,6 +18,8 @@ test.describe('Phase 6: PNG export', () => {
     page.on('pageerror', (err) => errors.push(err.message));
 
     await page.goto('/');
+    await page.getByRole('button', { name: /load 12 sample pieces/i }).click();
+    await page.getByRole('tab', { name: 'Studio' }).click();
     await expect(page.getByTestId('board-stage-frame').locator('canvas')).toBeVisible();
 
     // Export 4:5 (1080x1350) right after fresh load

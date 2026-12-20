@@ -4,6 +4,9 @@ import { expect, test } from './fixtures';
 test.describe('Phase 11: Main journey & launch readiness', () => {
   test('completes full main journey with strict zero-error fixture', async ({ page }) => {
     await page.goto('/');
+    await expect(page.getByTestId('wardrobe-onboarding')).toBeVisible();
+    await page.getByRole('button', { name: /load 12 sample pieces/i }).click();
+    await page.getByRole('tab', { name: 'Studio' }).click();
     await expect(page.getByTestId('archive-count')).toHaveText('12 garments');
     await expect(page.getByTestId('board-stage-frame').locator('canvas')).toBeVisible();
 

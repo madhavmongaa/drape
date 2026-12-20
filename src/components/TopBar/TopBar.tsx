@@ -2,7 +2,7 @@ import { Moon, Share2, Sun, Download } from 'lucide-react';
 import { Button, IconButton, Tabs, type TabOption } from '../ui';
 import styles from './TopBar.module.css';
 
-export type AppMode = 'studio' | 'lookbook';
+export type AppMode = 'wardrobe' | 'studio' | 'lookbook';
 export type AppTheme = 'paper' | 'darkroom';
 
 interface TopBarProps {
@@ -17,6 +17,7 @@ interface TopBarProps {
 }
 
 const MODE_TABS: TabOption<AppMode>[] = [
+  { value: 'wardrobe', label: 'Wardrobe' },
   { value: 'studio', label: 'Studio' },
   { value: 'lookbook', label: 'Lookbook' },
 ];

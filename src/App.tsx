@@ -5,6 +5,7 @@ import { GarmentDetail } from './components/GarmentDetail/GarmentDetail';
 import { Inspector } from './components/Inspector/Inspector';
 import { LookTabs } from './components/LookTabs/LookTabs';
 import { TopBar, type AppMode, type AppTheme } from './components/TopBar/TopBar';
+import { WardrobeView } from './components/WardrobeView/WardrobeView';
 import { Button, Sheet, Toast } from './components/ui';
 
 const loadLookbookViewer = () => import('./components/LookbookViewer/LookbookViewer');
@@ -30,10 +31,13 @@ function readInitialMode(): AppMode {
     if (params.get('view') === 'lookbook' || window.location.hash.startsWith('#s=')) {
       return 'lookbook';
     }
+    if (params.get('view') === 'studio') {
+      return 'studio';
+    }
   } catch {
     // Ignore URL errors
   }
-  return 'studio';
+  return 'wardrobe';
 }
 
 function readInitialTheme(): AppTheme {
@@ -85,6 +89,7 @@ export function App() {
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const init = useStudio((s) => s.init);
+  const loadSampleWardrobe = useStudio((s) => s.loadSampleWardrobe);
   const initialized = useStudio((s) => s.initialized);
   const storageBlocked = useStudio((s) => s.storageBlocked);
   const garments = useStudio((s) => s.garments);
@@ -173,6 +178,11 @@ export function App() {
       const url = new URL(window.location.href);
       if (nextMode === 'lookbook') {
         url.searchParams.set('view', 'lookbook');
+      } else if (nextMode === 'studio') {
+        url.searchParams.set('view', 'studio');
+        url.hash = '';
+        setSharedData(null);
+        setShareError(null);
       } else {
         url.searchParams.delete('view');
         url.hash = '';
@@ -439,7 +449,27 @@ export function App() {
         </div>
       ) : null}
 
-      {mode === 'studio' ? (
+      {mode === 'wardrobe' ? (
+        <WardrobeView
+          garments={garments}
+          initialized={initialized}
+          filters={filters}
+          uploadProgress={uploadProgress}
+          aiTaggingEnabled={aiTaggingEnabled}
+          onToggleAiTagging={handleToggleAiTagging}
+          onFiltersChange={setFilters}
+          onClearFilters={() => setFilters(DEFAULT_ARCHIVE_FILTERS)}
+          onOpenDetail={(g) => setSelectedGarmentId(g.id)}
+          onAddToBoard={(g) => {
+            handleAddToBoard(g);
+            handleModeChange('studio');
+          }}
+          onStylePiece={handleStylePiece}
+          onOpenStylist={() => setStylistState({ open: true, anchorId: null })}
+          onUploadFiles={handleUploadFiles}
+          onLoadSample={() => void loadSampleWardrobe()}
+        />
+      ) : mode === 'studio' ? (
         <main className={styles.studio}>
           <aside className={styles.archive} aria-label="Archive">
             <ArchivePanel
@@ -502,10 +532,33 @@ export function App() {
                   onDeleteLook={handleDeleteLook}
                 />
               </>
-            ) : null}
+            ) : (
+              <div className={styles.boardPlaceholder}>
+                <h1 className={styles.sectionTitle}>
+                  {garments.length === 0 ? 'Add clothes first' : 'Start a look'}
+                </h1>
+                <p className={styles.caption}>
+                  {garments.length === 0
+                    ? 'Upload your clothes in Wardrobe, then style an outfit or arrange them here.'
+                    : 'Let the Stylist build an outfit from your wardrobe, or start a blank board.'}
+                </p>
+                {garments.length === 0 ? (
+                  <Button variant="primary" onClick={() => handleModeChange('wardrobe')}>
+                    Go to Wardrobe
+                  </Button>
+                ) : (
+                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', justifyContent: 'center' }}>
+                    <Button variant="primary" onClick={() => setStylistState({ open: true, anchorId: null })}>
+                      Style an outfit
+                    </Button>
+                    <Button onClick={() => createLook()}>New blank board</Button>
+                  </div>
+                )}
+              </div>
+            )}
 
             <div className={styles.mobileBar}>
-              <Button onClick={() => setMobileArchiveOpen(true)}>Archive ({garments.length})</Button>
+              <Button onClick={() => setMobileArchiveOpen(true)}>Wardrobe ({garments.length})</Button>
               <Button onClick={() => setStylistState({ open: true, anchorId: null })}>Style</Button>
               <Button onClick={() => setMobileInspectorOpen(true)}>Layers</Button>
             </div>
@@ -663,6 +716,7 @@ export function App() {
               reason: outfit.reason,
               anchorId,
             });
+            handleModeChange('studio');
             showToast({
               message: `Outfit placed on ${placed.name}.`,
               actionLabel: 'Undo',

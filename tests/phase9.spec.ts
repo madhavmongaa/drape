@@ -9,6 +9,8 @@ test.describe('Phase 9: Lookbook, sharing and files', () => {
     page.on('pageerror', (err) => errors.push(err.message));
 
     await page.goto('/');
+    await page.getByRole('button', { name: /load 12 sample pieces/i }).click();
+    await page.getByRole('tab', { name: 'Studio' }).click();
 
     // Create a second non-empty look via Stylist so Lookbook has 2 looks
     await page.getByRole('button', { name: 'Style', exact: true }).click();
@@ -64,10 +66,10 @@ test.describe('Phase 9: Lookbook, sharing and files', () => {
 
     // Open .drape.json in fresh context adds to archive
     await page2.goto('/');
-    await expect(page2.getByTestId('archive-count')).toHaveText('12 garments');
+    await expect(page2.getByTestId('wardrobe-onboarding')).toBeVisible();
     await page2.getByRole('button', { name: 'Share lookbook' }).click();
     await page2.getByTestId('drape-file-input').setInputFiles(drapePath!);
-    await expect(page2.getByTestId('archive-count')).toHaveText('24 garments');
+    await expect(page2.getByTestId('wardrobe-count')).toHaveText('12 pieces');
 
     await ctx2.close();
     expect(errors).toEqual([]);

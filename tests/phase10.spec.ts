@@ -17,7 +17,7 @@ test.describe('Phase 10: Phone, accessibility and polish', () => {
     page.on('pageerror', (err) => errors.push(err.message));
 
     await page.goto('/');
-    await expect(page.getByTestId('board-stage-frame').locator('canvas')).toBeVisible();
+    await expect(page.getByTestId('wardrobe-onboarding')).toBeVisible();
 
     for (const vp of VIEWPORTS) {
       await page.setViewportSize(vp);
@@ -28,15 +28,22 @@ test.describe('Phase 10: Phone, accessibility and polish', () => {
       expect(overflows, `Overflow at ${vp.width}x${vp.height}`).toBe(false);
     }
 
-    // Phone main journey at 390x844
+    // Phone onboarding & Wardrobe view at 390x844
     await page.setViewportSize({ width: 390, height: 844 });
-    const archiveBtn = page.getByRole('button', { name: /Archive \(12\)/i });
-    const box = await archiveBtn.boundingBox();
-    expect(box).toBeTruthy();
-    expect(box!.height).toBeGreaterThanOrEqual(44);
+    const addClothesBtn = page.getByRole('button', { name: 'Add clothes' });
+    const addBox = await addClothesBtn.boundingBox();
+    expect(addBox).toBeTruthy();
+    expect(addBox!.height).toBeGreaterThanOrEqual(44);
 
-    // Open mobile Style sheet, generate outfit, place on board
-    await page.getByRole('button', { name: 'Style', exact: true }).nth(1).click();
+    await page.getByRole('button', { name: /load 12 sample pieces/i }).click();
+    await expect(page.getByTestId('wardrobe-view')).toBeVisible({ timeout: 10000 });
+    const styleOutfitBtn = page.getByRole('button', { name: 'Style outfit' });
+    const styleBox = await styleOutfitBtn.boundingBox();
+    expect(styleBox).toBeTruthy();
+    expect(styleBox!.height).toBeGreaterThanOrEqual(44);
+
+    // Open mobile Style sheet from Wardrobe, generate outfit, place on board -> switches to Studio
+    await styleOutfitBtn.click();
     const modal = page.getByTestId('stylist-modal');
     await expect(modal).toBeVisible();
     await modal.getByRole('button', { name: /Rainy evening/i }).click();

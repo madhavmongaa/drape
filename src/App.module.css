@@ -42,6 +42,7 @@
 }
 
 .boardPlaceholder {
+  margin: auto;
   width: min(360px, 100%);
   aspect-ratio: 4 / 5;
   background: var(--bg);

@@ -1,15 +1,22 @@
-import { test, expect } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
-test('phase 1: seeds 12 garments + demo look, persists across reload, and deleted starter stays deleted', async ({
-  page,
-}) => {
+test('phase 1: starts empty for new user, loads sample wardrobe on click, and persists across reload', async ({ page }) => {
   const errors: string[] = [];
-  page.on('pageerror', (err) => errors.push(err.message));
   page.on('console', (msg) => {
     if (msg.type() === 'error') errors.push(msg.text());
   });
+  page.on('pageerror', (err) => errors.push(err.message));
 
-  await page.goto('/', { waitUntil: 'networkidle' });
+  await page.goto('/');
+
+  // Brand-new user starts empty with prominent Add clothes onboarding
+  await expect(page.getByTestId('wardrobe-onboarding')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Add clothes' })).toBeVisible();
+
+  // Load sample pieces -> switch to Studio
+  await page.getByRole('button', { name: /load 12 sample pieces/i }).click();
+  await expect(page.getByTestId('wardrobe-count')).toHaveText('12 pieces');
+  await page.getByRole('tab', { name: 'Studio' }).click();
 
   await expect(page.getByTestId('archive-count')).toHaveText('12 garments');
   await expect(page.getByTestId('active-look-name')).toHaveText('LOOK 01');
@@ -19,10 +26,11 @@ test('phase 1: seeds 12 garments + demo look, persists across reload, and delete
   await page.reload({ waitUntil: 'networkidle' });
   await expect(page.getByTestId('archive-count')).toHaveText('12 garments');
 
-  // Delete one starter garment directly in IndexedDB (simulating Phase 2 delete) and confirm it does not come back on reload
+  // Delete a starter garment from IndexedDB and verify it stays deleted after reload
   await page.evaluate(async () => {
     await new Promise<void>((resolve, reject) => {
       const req = indexedDB.open('drape', 1);
+      req.onerror = () => reject(req.error);
       req.onsuccess = () => {
         const db = req.result;
         const tx = db.transaction('garments', 'readwrite');
@@ -30,11 +38,11 @@ test('phase 1: seeds 12 garments + demo look, persists across reload, and delete
         tx.oncomplete = () => resolve();
         tx.onerror = () => reject(tx.error);
       };
-      req.onerror = () => reject(req.error);
     });
   });
 
   await page.reload({ waitUntil: 'networkidle' });
   await expect(page.getByTestId('archive-count')).toHaveText('11 garments');
+
   expect(errors).toEqual([]);
 });

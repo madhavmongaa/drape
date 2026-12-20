@@ -9,6 +9,8 @@ test.describe('Phase 5: Text, colour strip and auto-arrange', () => {
     page.on('pageerror', (err) => errors.push(err.message));
 
     await page.goto('/');
+    await page.getByRole('button', { name: /load 12 sample pieces/i }).click();
+    await page.getByRole('tab', { name: 'Studio' }).click();
     await expect(page.getByTestId('board-stage-frame').locator('canvas')).toBeVisible();
 
     // Open Arrange menu: Look 01 has 4 pieces, so Hero & Stack are disabled, Split & Moodboard enabled
