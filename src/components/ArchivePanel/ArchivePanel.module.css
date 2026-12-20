@@ -229,6 +229,11 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  transition: transform var(--dur-fast) var(--ease);
+}
+
+.mediaWrap:hover .thumb {
+  transform: scale(1.025);
 }
 
 .loadingWell,
@@ -357,8 +362,12 @@
 @media (prefers-reduced-motion: reduce) {
   .catBtn,
   .colorDot,
-  .hoverActions {
+  .hoverActions,
+  .thumb {
     transition: none;
+  }
+  .mediaWrap:hover .thumb {
+    transform: none;
   }
 }
 

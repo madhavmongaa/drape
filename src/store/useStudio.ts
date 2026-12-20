@@ -152,7 +152,19 @@ export const useStudio = create<StudioState>((set, get) => {
         garments = res.garments;
         looks = res.looks;
       } else if (seeded && garments.length > 0) {
+        const schemaVer = (await getMeta<number>('schemaVersion')) ?? 1;
         garments = await upgradeStarterPhotos(garments);
+        if (schemaVer < 3) {
+          looks = await Promise.all(
+            looks.map(async (l) => {
+              const filtered = l.nodes.filter((n) => !(n.type === 'text' && n.role === 'price' && n.auto));
+              if (filtered.length === l.nodes.length) return l;
+              const next = { ...l, nodes: filtered, updatedAt: Date.now() };
+              await put('looks', next);
+              return next;
+            }),
+          );
+        }
       }
 
       garments.sort((a, b) => a.createdAt - b.createdAt);

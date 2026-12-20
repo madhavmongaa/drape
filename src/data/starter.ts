@@ -403,14 +403,14 @@ export async function seedStarterWardrobe(): Promise<{ garments: Garment[]; look
   const demoLook = buildDemoLook(garments);
   await put('looks', demoLook);
   await setMeta('seededStarter', true);
-  await setMeta('schemaVersion', 2);
+  await setMeta('schemaVersion', 3);
 
   return { garments, looks: [demoLook] };
 }
 
 export async function upgradeStarterPhotos(existingGarments: Garment[]): Promise<Garment[]> {
   const version = (await getMeta<number>('schemaVersion')) ?? 1;
-  if (version >= 2) return existingGarments;
+  if (version >= 3) return existingGarments;
 
   const specMap = new Map(STARTER_SPECS.map((s) => [s.id, s]));
   const updated: Garment[] = [];
@@ -446,6 +446,6 @@ export async function upgradeStarterPhotos(existingGarments: Garment[]): Promise
     updated.push(g);
   }
 
-  await setMeta('schemaVersion', 2);
+  await setMeta('schemaVersion', 3);
   return updated;
 }

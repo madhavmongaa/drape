@@ -18,6 +18,14 @@ body,
   font-size: 14px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+  caret-color: var(--ink);
+  scrollbar-width: thin;
+  scrollbar-color: var(--rule) transparent;
+}
+
+::selection {
+  background: var(--ink);
+  color: var(--bg);
 }
 
 button,
