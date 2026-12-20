@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, Magnet, Redo2, Sparkles, Undo2 } from 'lucide-react';
+import { ChevronDown, Magnet, Redo2, Shirt, Undo2 } from 'lucide-react';
 import { getTemplateAvailability, TEMPLATE_META } from '../../lib/arrange';
 import type { Format, TemplateId, TextRole } from '../../lib/layouts';
 import type { Look } from '../../types';
@@ -65,7 +65,6 @@ const TEXT_ROLES: Array<{ role: TextRole; label: string }> = [
   { role: 'season', label: 'Season' },
   { role: 'note', label: 'Stylist note' },
   { role: 'credit', label: 'Brand credit' },
-  { role: 'price', label: 'Price' },
 ];
 
 export function BoardToolbar({
@@ -213,7 +212,7 @@ export function BoardToolbar({
           onClick={onOpenStylist}
           title="Open outfit stylist"
         >
-          <Sparkles size={13} strokeWidth={1.5} aria-hidden="true" />
+          <Shirt size={13} strokeWidth={1.5} aria-hidden="true" />
           <span>Style</span>
         </button>
 

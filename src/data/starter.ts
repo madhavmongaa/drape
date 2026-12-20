@@ -1,6 +1,5 @@
 import { extractPaletteFromBlob, processGarmentImage } from '../lib/images';
 import { getLayout, SIZE } from '../lib/layouts';
-import { formatINR } from '../lib/money';
 import type { BoardNode, Category, Garment, Look, Occasion, Silhouette } from '../types';
 import { getMeta, put, putImage, setMeta } from '../store/db';
 
@@ -255,7 +254,6 @@ export function buildDemoLook(garments: Garment[]): Look {
     .map((id) => garments.find((g) => g.id === id))
     .filter((g): g is Garment => Boolean(g));
   const layout = getLayout('split', '4:5', demoPieces.length);
-  const total = demoPieces.reduce((sum, g) => sum + (g.price ?? 0), 0);
 
   const garmentNodes: BoardNode[] = demoPieces.map((g, i) => {
     const box = layout.pieces[i];
@@ -280,7 +278,6 @@ export function buildDemoLook(garments: Garment[]): Look {
       text: 'The cropped jacket ends at the waistband, so the wide leg reads longer.',
       auto: false,
     },
-    { role: 'price', text: formatINR(total), auto: true },
     { role: 'credit', text: 'DRAPE STUDIO', auto: false },
   ];
 

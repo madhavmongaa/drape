@@ -13,7 +13,7 @@ test('phase 1: seeds 12 garments + demo look, persists across reload, and delete
 
   await expect(page.getByTestId('archive-count')).toHaveText('12 garments');
   await expect(page.getByTestId('active-look-name')).toHaveText('LOOK 01');
-  await expect(page.getByTestId('active-look-meta')).toHaveText('4:5 · ₹17,700');
+  await expect(page.getByTestId('active-look-meta')).toHaveText('4:5 · 4 pieces');
 
   // Reload and verify data persists from IndexedDB
   await page.reload({ waitUntil: 'networkidle' });

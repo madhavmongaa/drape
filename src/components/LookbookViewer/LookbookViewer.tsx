@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Maximize2, Minimize2 } from 'lucide-react';
-import { computeLookAutoPrice } from '../../lib/arrange';
 import { exportLookToPng } from '../../lib/exportBoard';
-import { formatINR } from '../../lib/money';
 import { getLookPaletteSwatches } from '../../lib/nodeProps';
 import type { Garment, Look, TextNode } from '../../types';
 import { Button, IconButton } from '../ui';
@@ -145,7 +143,6 @@ export function LookbookViewer({
     .filter((n) => n.type === 'garment')
     .map((n) => garmentMap.get(n.garmentId))
     .filter((g): g is Garment => Boolean(g));
-  const { total } = computeLookAutoPrice(activeLook, garments);
   const swatches = getLookPaletteSwatches(activeLook, garments, 5);
 
   const title = getTextByRole(activeLook, 'title') || activeLook.name;
@@ -243,15 +240,9 @@ export function LookbookViewer({
             {boardGarments.map((g, i) => (
               <div key={`${g.id}-${i}`} className={styles.garmentRow}>
                 <span className={styles.garmentName}>{g.name}</span>
-                <span className={styles.garmentPrice}>
-                  {g.price !== null ? formatINR(g.price) : '—'}
-                </span>
+                <span className={styles.garmentPrice}>{g.category}</span>
               </div>
             ))}
-            <div className={styles.totalRow}>
-              <span>Total</span>
-              <span className={styles.garmentPrice}>{formatINR(total)}</span>
-            </div>
           </div>
 
           {swatches.length > 0 ? (

@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Sparkles } from 'lucide-react';
+import { Shirt } from 'lucide-react';
 import { requestAiStyle } from '../../lib/aiClient';
-import { formatINR } from '../../lib/money';
 import { suggestOutfits, type OutfitSuggestion } from '../../lib/stylist';
 import { getImageUrl } from '../../store/imageCache';
 import type { Garment } from '../../types';
@@ -17,8 +16,8 @@ interface StylistModalProps {
 }
 
 const EXAMPLE_BRIEFS = [
-  'Rainy evening gallery opening in Delhi, layered earth tones, under ₹18k',
-  'Monochrome street concert under ₹15,000',
+  'Rainy evening gallery opening in Delhi, layered earth tones',
+  'Monochrome street concert',
   'Summer everyday look, light fabrics',
 ];
 
@@ -53,9 +52,6 @@ function PieceThumb({ garment }: { garment: Garment }) {
         {src ? <img src={src} alt={garment.name} className={styles.pieceImg} /> : null}
       </div>
       <span className={styles.pieceName}>{garment.name}</span>
-      <span className={styles.piecePrice}>
-        {garment.price !== null ? formatINR(garment.price) : '—'}
-      </span>
     </div>
   );
 }
@@ -192,9 +188,6 @@ export function StylistModal({
         <div className={styles.resultBox} data-testid="stylist-result">
           <div className={styles.resultHeader}>
             <h3 className={styles.resultTitle}>{activeOutfit.title}</h3>
-            <span className={styles.resultPrice} data-testid="stylist-total">
-              {formatINR(activeOutfit.totalPrice)}
-            </span>
           </div>
 
           <div className={styles.piecesGrid}>
@@ -216,7 +209,7 @@ export function StylistModal({
                   onClose();
                 }}
               >
-                <Sparkles size={15} strokeWidth={1.5} aria-hidden="true" />
+                <Shirt size={15} strokeWidth={1.5} aria-hidden="true" />
                 <span>Place on board</span>
               </Button>
             ) : null}

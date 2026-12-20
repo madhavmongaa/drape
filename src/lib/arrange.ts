@@ -120,7 +120,7 @@ export function arrangeLookWithTemplate(
     rotation: 0,
   };
 
-  const roles: TextRole[] = ['title', 'season', 'note', 'price', 'credit'];
+  const roles: TextRole[] = ['title', 'season', 'note', 'credit'];
   const existingTexts = new Map<TextRole, TextNode>();
   for (const n of look.nodes) {
     if (n.type === 'text' && !existingTexts.has(n.role)) {

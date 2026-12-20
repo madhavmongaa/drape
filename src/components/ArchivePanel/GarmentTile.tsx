@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { formatINR } from '../../lib/money';
 import { getImageUrl } from '../../store/imageCache';
 import type { Garment } from '../../types';
 import styles from './ArchivePanel.module.css';
@@ -107,9 +106,6 @@ export function GarmentTile({
         onClick={() => onOpenDetail(garment)}
       >
         <span className={styles.garmentName}>{garment.name}</span>
-        <span className={styles.garmentPrice}>
-          {garment.price !== null ? formatINR(garment.price) : '—'}
-        </span>
       </button>
     </article>
   );

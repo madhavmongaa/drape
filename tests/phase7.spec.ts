@@ -21,10 +21,6 @@ test.describe('Phase 7: Offline Stylist', () => {
     await expect(modal.getByTestId('stylist-result')).toBeVisible();
     await expect(modal.getByTestId('stylist-reason')).not.toBeEmpty();
 
-    const priceText = (await modal.getByTestId('stylist-total').textContent()) ?? '';
-    const numeric = parseInt(priceText.replace(/[^0-9]/g, ''), 10);
-    expect(numeric).toBeLessThanOrEqual(18000);
-
     // Place on board -> creates a new look tab (Look 01 remains intact)
     await modal.getByRole('button', { name: 'Place on board' }).click();
     await expect(modal).toBeHidden();

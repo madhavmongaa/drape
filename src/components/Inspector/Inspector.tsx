@@ -1,6 +1,4 @@
 import { ArrowDown, ArrowUp, Copy, Trash2 } from 'lucide-react';
-import { computeLookAutoPrice } from '../../lib/arrange';
-import { formatINR } from '../../lib/money';
 import { getTextNodeProps } from '../../lib/nodeProps';
 import type { BoardNode, Garment, Look } from '../../types';
 import { Button, Field, IconButton } from '../ui';
@@ -39,9 +37,9 @@ export function Inspector({
   const selectedNodes = look.nodes.filter((n) => selectedIds.includes(n.id));
   const primary = selectedNodes.length === 1 ? selectedNodes[0] : null;
 
-  const { total: lookTotal, missingPriceCount } = computeLookAutoPrice(look, garments);
+  const pieceCount = look.nodes.filter((n) => n.type === 'garment').length;
   const primaryTextProps =
-    primary?.type === 'text' ? getTextNodeProps(primary, look.background, lookTotal) : null;
+    primary?.type === 'text' ? getTextNodeProps(primary, look.background) : null;
 
   // Show top-most layer first
   const reversedLayers = [...look.nodes].reverse();
@@ -51,7 +49,7 @@ export function Inspector({
       <div className={styles.header}>
         <h2 className={styles.heading}>Inspector</h2>
         <span className={styles.meta} data-testid="active-look-meta">
-          {look.format} · {formatINR(lookTotal)}
+          {look.format} · {pieceCount} {pieceCount === 1 ? 'piece' : 'pieces'}
         </span>
       </div>
 
@@ -110,36 +108,13 @@ export function Inspector({
                   id="inspector-text-input"
                   rows={primary.role === 'note' ? 3 : 2}
                   className={styles.textarea}
-                  value={primary.role === 'price' && primary.auto ? formatINR(lookTotal) : primary.text}
+                  value={primary.text}
                   onChange={(e) =>
                     onUpdateNode(primary.id, {
                       text: e.target.value,
-                      auto: primary.role === 'price' ? false : primary.auto,
                     })
                   }
                 />
-                {primary.role === 'price' ? (
-                  <div className={styles.priceRow}>
-                    <button
-                      type="button"
-                      aria-pressed={primary.auto}
-                      className={`${styles.segBtn} ${primary.auto ? styles.segBtnActive : ''}`}
-                      onClick={() =>
-                        onUpdateNode(primary.id, {
-                          auto: !primary.auto,
-                          text: !primary.auto ? formatINR(lookTotal) : primary.text,
-                        })
-                      }
-                    >
-                      {primary.auto ? 'Auto total: On' : 'Auto total: Off'}
-                    </button>
-                  </div>
-                ) : null}
-                {primary.role === 'price' && missingPriceCount > 0 ? (
-                  <p className={styles.caption} data-testid="missing-price-notice">
-                    {missingPriceCount} {missingPriceCount === 1 ? 'piece has' : 'pieces have'} no price (excluded).
-                  </p>
-                ) : null}
                 {primaryTextProps?.truncated ? (
                   <p className={styles.caption} data-testid="truncated-text-notice">
                     Shortened on board to fit. Full text: {primaryTextProps.fullText}
@@ -204,7 +179,7 @@ export function Inspector({
               {look.name.toUpperCase()}
             </p>
             <p className={styles.caption}>
-              Click a piece on the board or choose a layer below to edit position, size, and order.
+              Select a piece on the board or choose a layer below
             </p>
           </div>
         )}
@@ -212,7 +187,7 @@ export function Inspector({
         <div className={styles.layersSection}>
           <span className={styles.label}>Layers ({look.nodes.length})</span>
           {reversedLayers.length === 0 ? (
-            <p className={styles.caption}>No pieces on this board yet.</p>
+            <p className={styles.caption}>No pieces on this board yet</p>
           ) : (
             <ul className={styles.layerList} aria-label="Board layers">
               {reversedLayers.map((node) => {

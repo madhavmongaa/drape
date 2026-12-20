@@ -1,7 +1,6 @@
 import { useEffect, useId, useState } from 'react';
 import { CATEGORIES, OCCASIONS, SILHOUETTES } from '../../../server/schemas';
 import { getColorFamily, type ColorFamily } from '../../lib/colorFamily';
-import { formatINR } from '../../lib/money';
 import { getImageUrl } from '../../store/imageCache';
 import type { Category, Garment, Occasion, Silhouette } from '../../types';
 import { Button, Dialog, Field, Select, Sheet } from '../ui';
@@ -198,21 +197,6 @@ export function GarmentDetail({
           </Select>
         </div>
 
-        <div className={styles.twoCol}>
-          <Field
-            label={garment.price !== null ? `Price (${formatINR(garment.price)})` : 'Price (INR)'}
-            type="number"
-            min={0}
-            step={100}
-            inputMode="numeric"
-            className={styles.monoInput}
-            value={garment.price ?? ''}
-            onChange={(e) => {
-              const raw = e.target.value.trim();
-              updateField('price', raw === '' ? null : Math.max(0, Math.round(Number(raw))));
-            }}
-          />
-
           <Field
             label="Fabric weight (GSM)"
             type="number"
@@ -226,7 +210,6 @@ export function GarmentDetail({
               updateField('gsm', raw === '' ? null : Math.max(0, Math.round(Number(raw))));
             }}
           />
-        </div>
 
         <div className={styles.section}>
           <span className={styles.sectionLabel}>Occasions</span>

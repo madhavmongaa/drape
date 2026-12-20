@@ -121,7 +121,7 @@ export function ArchivePanel({
             type="search"
             value={filters.query}
             onChange={(e) => onFiltersChange({ ...filters, query: e.target.value })}
-            placeholder="Search name, fabric, occasion"
+            placeholder="Search"
             aria-label="Search archive"
             className={styles.searchInput}
           />
@@ -212,17 +212,17 @@ export function ArchivePanel({
       <div className={styles.scrollArea}>
         {!initialized ? null : garments.length === 0 ? (
           <div className={styles.emptyState} data-testid="archive-empty-wardrobe">
-            <p className={styles.emptyTitle}>No garments in the archive.</p>
+            <p className={styles.emptyTitle}>No garments in the archive</p>
             <p className={styles.emptyBody}>
               Drop garment photos here or add them from your device.
             </p>
             <button type="button" className={styles.emptyClearBtn} onClick={triggerPicker}>
-              Add garments
+              Add clothes
             </button>
           </div>
         ) : filtered.length === 0 ? (
           <div className={styles.emptyState} data-testid="archive-empty-results">
-            <p className={styles.emptyTitle}>No garments match these filters.</p>
+            <p className={styles.emptyTitle}>No garments match these filters</p>
             <p className={styles.emptyBody}>
               Try clearing one of the category, silhouette, colour, or search filters.
             </p>
@@ -254,7 +254,7 @@ export function ArchivePanel({
         <div className={styles.footerActions}>
           <button type="button" className={styles.addBtn} onClick={triggerPicker}>
             <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
-            <span>Add garments</span>
+            <span>Add clothes</span>
           </button>
           <label className={styles.aiToggle}>
             <input
