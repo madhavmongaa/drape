@@ -147,7 +147,12 @@ export function ArchivePanel({
                 role="tab"
                 aria-selected={selected}
                 className={`${styles.catBtn} ${selected ? styles.catBtnActive : ''}`}
-                onClick={() => onFiltersChange({ ...filters, category: cat })}
+                onClick={() =>
+                  onFiltersChange({
+                    ...filters,
+                    category: selected && cat !== 'All' ? 'All' : cat,
+                  })
+                }
               >
                 {cat}
               </button>

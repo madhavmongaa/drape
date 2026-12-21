@@ -47,6 +47,29 @@
 .selectedTitle {
   font-size: 14px;
   font-weight: 500;
+  min-width: 0;
+}
+
+.selectionHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.deselectBtn {
+  flex-shrink: 0;
+  padding: 2px var(--space-2);
+  border: 1px solid var(--rule);
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.deselectBtn:hover {
+  color: var(--ink);
+  border-color: var(--ink);
 }
 
 .caption {

@@ -56,7 +56,16 @@ export function Inspector({
       <div className={styles.scrollArea}>
         {primary ? (
           <div className={styles.section} data-testid="inspector-selection">
-            <div className={styles.selectedTitle}>{getNodeLabel(primary, garmentMap)}</div>
+            <div className={styles.selectionHeader}>
+              <div className={styles.selectedTitle}>{getNodeLabel(primary, garmentMap)}</div>
+              <button
+                type="button"
+                className={styles.deselectBtn}
+                onClick={() => onSelectIds([])}
+              >
+                Done
+              </button>
+            </div>
 
             <div className={styles.grid2}>
               <Field
@@ -165,7 +174,16 @@ export function Inspector({
           </div>
         ) : selectedNodes.length > 1 ? (
           <div className={styles.section}>
-            <p className={styles.caption}>{selectedNodes.length} layers selected</p>
+            <div className={styles.selectionHeader}>
+              <p className={styles.caption}>{selectedNodes.length} layers selected</p>
+              <button
+                type="button"
+                className={styles.deselectBtn}
+                onClick={() => onSelectIds([])}
+              >
+                Done
+              </button>
+            </div>
             <div className={styles.row}>
               <Button onClick={() => onDuplicateNodes(selectedIds)}>Duplicate</Button>
               <Button variant="danger" onClick={() => onDeleteNodes(selectedIds)}>
@@ -207,6 +225,8 @@ export function Inspector({
                               ? selectedIds.filter((id) => id !== node.id)
                               : [...selectedIds, node.id],
                           );
+                        } else if (isSelected && selectedIds.length === 1) {
+                          onSelectIds([]);
                         } else {
                           onSelectIds([node.id]);
                         }

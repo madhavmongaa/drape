@@ -35,6 +35,16 @@ export function LookbookViewer({
   const [index, setIndex] = useState(0);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [renderedUrls, setRenderedUrls] = useState<Record<string, string>>({});
+  const urlsRef = useRef<Record<string, string>>({});
+  urlsRef.current = renderedUrls;
+
+  useEffect(() => {
+    return () => {
+      for (const url of Object.values(urlsRef.current)) {
+        URL.revokeObjectURL(url);
+      }
+    };
+  }, []);
 
   const nonEmptyLooks = useMemo(
     () =>

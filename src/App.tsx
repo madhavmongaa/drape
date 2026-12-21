@@ -268,6 +268,9 @@ export function App() {
     }).then(() => flush());
   };
 
+  const uploadRef = useRef<(files: File[]) => void>(() => {});
+  uploadRef.current = handleUploadFiles;
+
   // Global paste and file drop for image files in Wardrobe and Studio
   useEffect(() => {
     if (mode === 'lookbook') return;
@@ -287,7 +290,7 @@ export function App() {
       }
       if (files.length > 0) {
         e.preventDefault();
-        handleUploadFiles(files);
+        uploadRef.current(files);
       }
     };
     const onWindowDragOver = (e: DragEvent) => {
@@ -300,7 +303,7 @@ export function App() {
       const files = Array.from(e.dataTransfer?.files ?? []);
       if (files.length > 0) {
         e.preventDefault();
-        handleUploadFiles(files);
+        uploadRef.current(files);
       }
     };
     window.addEventListener('paste', onPaste);

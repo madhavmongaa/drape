@@ -13,8 +13,16 @@ test.describe('Phase 4: Board canvas', () => {
     await page.getByRole('tab', { name: 'Studio' }).click();
     await expect(page.getByTestId('board-stage-frame').locator('canvas')).toBeVisible();
 
-    // Select first layer in Inspector
+    // Select first layer in Inspector, then unselect via Done and re-click toggle
     const layerBtn = page.getByRole('list', { name: 'Board layers' }).locator('button').first();
+    await layerBtn.click();
+    await expect(page.getByTestId('inspector-selection')).toBeVisible();
+    await page.getByTestId('inspector-selection').getByRole('button', { name: 'Done' }).click();
+    await expect(page.getByTestId('inspector-selection')).toBeHidden();
+    await layerBtn.click();
+    await expect(page.getByTestId('inspector-selection')).toBeVisible();
+    await layerBtn.click();
+    await expect(page.getByTestId('inspector-selection')).toBeHidden();
     await layerBtn.click();
     await expect(page.getByTestId('inspector-selection')).toBeVisible();
 

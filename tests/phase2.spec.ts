@@ -14,9 +14,12 @@ test.describe('Phase 2: Archive', () => {
     await expect(page.getByTestId('archive-count')).toHaveText('12 garments');
     await expect(page.getByTestId('archive-grid')).toBeVisible();
 
-    // Category filter
+    // Category filter & toggle back to All
     await page.getByRole('tab', { name: 'Outerwear' }).click();
     await expect(page.getByTestId('archive-count')).toContainText('of 12 garments');
+    await page.getByRole('tab', { name: 'Outerwear' }).click();
+    await expect(page.getByTestId('archive-count')).toHaveText('12 garments');
+    await page.getByRole('tab', { name: 'Outerwear' }).click();
 
     // Combine with search
     await page.getByLabel('Search archive').fill('waxed');

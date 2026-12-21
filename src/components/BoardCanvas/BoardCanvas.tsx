@@ -274,6 +274,11 @@ export function BoardCanvas({
         ref={viewportRef}
         className={styles.viewport}
         data-testid="board-viewport"
+        onMouseDown={(e) => {
+          if (e.target === e.currentTarget) {
+            onSelectIds([]);
+          }
+        }}
         onDragOver={(e) => {
           if (e.dataTransfer.types.includes('application/x-drape-garment')) {
             e.preventDefault();
