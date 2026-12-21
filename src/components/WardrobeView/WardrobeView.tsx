@@ -136,6 +136,9 @@ export function WardrobeView({
               <span>Add clothes</span>
             </Button>
           </div>
+          <p className={styles.count}>
+            Drop photos anywhere, paste with Cmd/Ctrl+V, or pick files
+          </p>
 
           <label className={styles.aiToggle}>
             <input

@@ -268,9 +268,9 @@ export function App() {
     }).then(() => flush());
   };
 
-  // Global paste for image files
+  // Global paste and file drop for image files in Wardrobe and Studio
   useEffect(() => {
-    if (mode !== 'studio') return;
+    if (mode === 'lookbook') return;
     const onPaste = (e: ClipboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
@@ -290,8 +290,27 @@ export function App() {
         handleUploadFiles(files);
       }
     };
+    const onWindowDragOver = (e: DragEvent) => {
+      if (e.dataTransfer?.types.includes('Files')) {
+        e.preventDefault();
+      }
+    };
+    const onWindowDrop = (e: DragEvent) => {
+      if (e.defaultPrevented) return;
+      const files = Array.from(e.dataTransfer?.files ?? []);
+      if (files.length > 0) {
+        e.preventDefault();
+        handleUploadFiles(files);
+      }
+    };
     window.addEventListener('paste', onPaste);
-    return () => window.removeEventListener('paste', onPaste);
+    window.addEventListener('dragover', onWindowDragOver);
+    window.addEventListener('drop', onWindowDrop);
+    return () => {
+      window.removeEventListener('paste', onPaste);
+      window.removeEventListener('dragover', onWindowDragOver);
+      window.removeEventListener('drop', onWindowDrop);
+    };
   }, [mode]);
 
   // Board keyboard shortcuts
